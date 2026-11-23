@@ -48,7 +48,7 @@ Vagrant.configure("2") do |config|
   config.vm.provision "desktop",   type: "shell", path: "provision/20-desktop.sh"
   config.vm.provision "gns3",      type: "shell", path: "provision/30-gns3.sh"
   config.vm.provision "images",    type: "shell", path: "provision/40-images.sh"
-  config.vm.provision "p1",        type: "shell", path: "provision/50-p1-project.sh"
+  config.vm.provision "projects",  type: "shell", path: "provision/50-gns3-projects.sh"
 
   config.vm.post_up_message = <<~MSG
 

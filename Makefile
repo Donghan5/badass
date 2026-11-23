@@ -38,9 +38,9 @@ reload:
 images:
 	$(VAGRANT) provision --provision-with images
 
-## re-register GNS3 templates + the P1 project inside the VM
+## re-register GNS3 templates + the P1/P2/P3 projects inside the VM
 gns3-project:
-	$(VAGRANT) provision --provision-with p1
+	$(VAGRANT) provision --provision-with projects
 
 ## ---------------------------------------------------------------- the lab --
 p1:
