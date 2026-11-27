@@ -280,7 +280,7 @@ def project_p3():
                     x, 250, console, "/bin/sh")
         for i, x, console in zip((1, 2, 3), (-300, 0, 300), (5028, 5030, 5032))
     ]
-    # Match lab/topo-p3.sh and the interfaces used in the committed configs.
+    # Match lab/p3.sh and the interfaces used in the committed configs.
     return {
         "nodes": [rr, *leaves, *hosts],
         "links": [

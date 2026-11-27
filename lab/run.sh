@@ -15,12 +15,9 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
-. "$HERE/topo-p1.sh"
-. "$HERE/topo-p2.sh"
-. "$HERE/topo-p3.sh"
-. "$HERE/check-p1.sh"
-. "$HERE/check-p2.sh"
-. "$HERE/check-p3.sh"
+. "$HERE/p1.sh"
+. "$HERE/p2.sh"
+. "$HERE/p3.sh"
 
 usage() { sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
