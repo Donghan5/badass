@@ -15,7 +15,8 @@
 #  installed and the two project images already built.
 # ===========================================================================
 
-VM_NAME   = ENV.fetch("BADASS_VM_NAME", "badass")
+# Keep the VM directory distinct from a checkout named badass.
+VM_NAME   = ENV.fetch("BADASS_VM_NAME", "badass-vm")
 VM_MEMORY = ENV.fetch("BADASS_MEMORY",  "4096").to_i
 VM_CPUS   = ENV.fetch("BADASS_CPUS",    "4").to_i
 # BADASS_GUI=0  ->  headless VM (the lab scripts still work over ssh)
@@ -49,6 +50,8 @@ Vagrant.configure("2") do |config|
   config.vm.provision "gns3",      type: "shell", path: "provision/30-gns3.sh"
   config.vm.provision "images",    type: "shell", path: "provision/40-images.sh"
   config.vm.provision "projects",  type: "shell", path: "provision/50-gns3-projects.sh"
+  # Start the first desktop session after GNS3 and its autostart entry exist.
+  config.vm.provision "display",   type: "shell", inline: "systemctl start lightdm" if VM_GUI
 
   config.vm.post_up_message = <<~MSG
 

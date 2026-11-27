@@ -11,7 +11,7 @@
 #  Inside the VM you can call the lab directly:
 #      sudo /badass/lab/run.sh test p1
 # ===========================================================================
-VM      ?= badass
+VM      ?= $(or $(BADASS_VM_NAME),badass-vm)
 VAGRANT ?= vagrant
 
 .PHONY: up gui ssh halt destroy reload provision images p1 p2 p2m p3 lab-down ps clean export-p1 export-p2 export-p3 export-all gns3-project
@@ -20,7 +20,7 @@ up:
 	$(VAGRANT) up
 
 gui:
-	VBoxManage startvm $(VM) --type gui
+	VBoxManage startvm "$(VM)" --type gui
 
 ssh:
 	$(VAGRANT) ssh
