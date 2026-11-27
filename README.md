@@ -150,8 +150,11 @@ connectivity. For manual staged inspection use `up p3 --staged`.
 
 ## Portable projects
 
-`tools/gns3gen.py` defines the topologies. The submitted `P1/P1.gns3project`,
-`P2/P2.gns3project`, `P2/P2-multicast.gns3project` and `P3/P3.gns3project` ZIPs
+`tools/gns3gen.py` defines the topologies, canvas included: routers use the
+subject's *route switch processor* icon, P2 circles the VXLAN, and P3 circles
+the OSPF + BGP area and frames the leaves, as in the subject's figures.
+The submitted `P1/P1.gns3project`, `P2/P2.gns3project`,
+`P2/P2-multicast.gns3project` and `P3/P3.gns3project` ZIPs
 contain `project.gns3`, both actual Docker images and a `load-images.sh` restore
 script. Duplicate uncompressed `.gns3` files are not kept in the repository;
 VM provisioning generates its working copies under `~/GNS3/projects/`.

@@ -14,10 +14,15 @@ numbers and the image names all have to match the configuration files
 committed in P1/ P2/ P3.  Describing them once, here, keeps the GNS3 canvas
 and the headless lab in sync.
 
+The canvases follow the subject's figures: routers use the same icon, and P2
+and P3 carry the same annotations (circles, the leaves' frame, their notes).
+
 All identifiers are uuid5-derived, so running this twice produces the exact
 same file and re-provisioning never duplicates a template.
 """
+import html
 import json
+import math
 import sys
 import uuid
 
@@ -29,7 +34,19 @@ IMG_HOST = "badass/host:latest"
 IMG_ROUTER = "badass/router:latest"
 
 SYM_HOST = ":/symbols/docker_guest.svg"
-SYM_ROUTER = ":/symbols/multilayer_switch.svg"
+# The subject draws its routers with the classic "route switch processor"
+# icon (a red switch stacked on a blue router), not the multilayer switch.
+SYM_ROUTER = ":/symbols/route_switch_processor.svg"
+SYM_SWITCH = ":/symbols/ethernet_switch.svg"
+
+# Pixel size GNS3 derives from each symbol's SVG.  GNS3 recomputes it when it
+# opens a project; keeping the real values here is what lets the drawings
+# below be placed around the icons.
+SYMBOL_SIZE = {
+    SYM_HOST: (65, 59),
+    SYM_ROUTER: (51, 66),
+    SYM_SWITCH: (72, 32),
+}
 
 
 def uid(*parts):
@@ -126,6 +143,8 @@ def gui_config():
 
 # ----------------------------------------------------------------- topology --
 def docker_node(name, image, adapters, symbol, x, y, console, start_command=""):
+    """(x, y) is the top-left corner of the icon, as in GNS3 itself."""
+    width, height = SYMBOL_SIZE[symbol]
     return {
         "compute_id": "local",
         "console": console,
@@ -133,7 +152,7 @@ def docker_node(name, image, adapters, symbol, x, y, console, start_command=""):
         "console_type": "telnet",
         "custom_adapters": [],
         "first_port_name": None,
-        "height": 59,
+        "height": height,
         "label": label(name),
         "locked": False,
         "name": name,
@@ -159,7 +178,7 @@ def docker_node(name, image, adapters, symbol, x, y, console, start_command=""):
             "usage": "",
         },
         "symbol": symbol,
-        "width": 65,
+        "width": width,
         "x": x,
         "y": y,
         "z": 1,
@@ -188,11 +207,12 @@ def project_p1():
 
 def ethernet_switch(name, x, y, ports=2):
     """Built-in GNS3 switch: all ports are access ports in VLAN 1."""
+    width, height = SYMBOL_SIZE[SYM_SWITCH]
     return {
         "compute_id": "local",
         "console": None,
         "console_type": "none",
-        "height": 32,
+        "height": height,
         "label": label(name),
         "name": name,
         "node_id": uid("node", name),
@@ -205,8 +225,8 @@ def ethernet_switch(name, x, y, ports=2):
                 for i in range(ports)
             ],
         },
-        "symbol": ":/symbols/ethernet_switch.svg",
-        "width": 72,
+        "symbol": SYM_SWITCH,
+        "width": width,
         "x": x,
         "y": y,
         "z": 1,
@@ -231,25 +251,83 @@ def link(node_a, adapter_a, node_b, adapter_b):
     }
 
 
+# ----------------------------------------------------------------- drawings --
+# The subject annotates its diagrams: P2 circles the VXLAN, P3 circles the
+# OSPF + BGP fabric and frames the leaves.  GNS3 keeps annotations as
+# "drawings", an SVG snippet placed by its top-left corner.  The markup below
+# is what the GNS3 2.2 GUI writes for its ellipse, rectangle and note tools,
+# so the shapes stay editable on the canvas.
+RED = "#ef2929"
+BLUE = "#729fcf"
+
+# A shape's transparent inside still catches the mouse.  Shapes sit under the
+# links (z 0.5) and nodes (z 1) so those stay clickable through them, for a
+# console or a right-click -> Start capture.  Notes go on top, as in the GUI.
+SHAPE_Z = 0
+NOTE_Z = 2
+
+
+def drawing(x, y, z, svg):
+    return {"locked": False, "rotation": 0, "svg": svg, "x": x, "y": y, "z": z}
+
+
+def outline(element, x, y, width, height, stroke):
+    """An unfilled shape; `element` is its SVG tag and geometry attributes."""
+    return drawing(x, y, SHAPE_Z,
+                   f'<svg height="{height}" width="{width}"><{element} '
+                   f'fill="#ffffff" fill-opacity="0.0" stroke="{stroke}" '
+                   f'stroke-width="2" /></svg>')
+
+
+def ellipse(x, y, width, height, stroke=RED):
+    """The ellipse inscribed in the width x height box with corner (x, y)."""
+    return outline(f'ellipse cx="{width // 2}" cy="{height // 2}" '
+                   f'rx="{math.ceil(width / 2)}" ry="{math.ceil(height / 2)}"',
+                   x, y, width, height, stroke)
+
+
+def rectangle(x, y, width, height, stroke=BLUE):
+    return outline(f'rect height="{height}" width="{width}"',
+                   x, y, width, height, stroke)
+
+
+def note(x, y, text):
+    """Text in the node label font; a "\\n" in `text` starts a new line."""
+    lines = text.split("\n")
+    # GNS3 sizes a note from its text: these only describe the box roughly.
+    width = 10 * max(len(line) for line in lines) + 8
+    height = 16 * len(lines) + 8
+    return drawing(x, y, NOTE_Z,
+                   f'<svg height="{height}" width="{width}"><text '
+                   f'fill="#000000" fill-opacity="1.0" font-family="TypeWriter" '
+                   f'font-size="10.0" font-weight="bold">'
+                   f'{html.escape(text, quote=False)}</text></svg>')
+
+
 def project_p2(mode="static"):
-    """Two hosts and two VTEPs connected through an underlay switch."""
+    """Two hosts and two VTEPs connected through an underlay switch.
+
+    Laid out like the subject's figure: the switch on top, a VTEP on each side
+    under it and a host under each VTEP, with the VXLAN circled.
+    """
     if mode not in ("static", "multicast"):
         raise ValueError("P2 mode must be static or multicast")
     suffix = "_s" if mode == "static" else "_g"
     console_base = 5010 if mode == "static" else 5040
     hosts = [f"host_{LOGIN}-{i}" for i in (1, 2)]
     routers = [f"routeur_{LOGIN}-{i}" for i in (1, 2)]
+    # Icon centres: switch (0, -160), VTEPs (-160/+160, 0), hosts (-330/+330, 200).
     h1, h2 = [
-        docker_node(name, IMG_HOST, 2, SYM_HOST, -400, y, console,
+        docker_node(name, IMG_HOST, 2, SYM_HOST, x, 170, console,
                     selfconfig("P2", name))
-        for name, y, console in zip(hosts, (-150, 150), (console_base, console_base + 2))
+        for name, x, console in zip(hosts, (-363, 298), (console_base, console_base + 2))
     ]
     r1, r2 = [
-        docker_node(name, IMG_ROUTER, 2, SYM_ROUTER, -100, y, console,
+        docker_node(name, IMG_ROUTER, 2, SYM_ROUTER, x, -33, console,
                     selfconfig("P2", name + suffix))
-        for name, y, console in zip(routers, (-150, 150), (console_base + 4, console_base + 6))
+        for name, x, console in zip(routers, (-186, 135), (console_base + 4, console_base + 6))
     ]
-    switch = ethernet_switch(f"Switch_{LOGIN}", 200, 0)
+    switch = ethernet_switch(f"Switch_{LOGIN}", -36, -176)
     return {
         "nodes": [h1, h2, r1, r2, switch],
         "links": [
@@ -257,6 +335,11 @@ def project_p2(mode="static"):
             link(h2, 1, r2, 1),
             link(r1, 0, switch, 0),
             link(r2, 0, switch, 1),
+        ],
+        "drawings": [
+            # The VXLAN: the switch and both VTEPs inside, the hosts outside.
+            ellipse(-300, -235, 600, 320),
+            note(272, -176, "VXLAN"),
         ],
     }
 
@@ -291,6 +374,15 @@ def project_p3():
             link(leaves[1], 0, hosts[1], 0),
             link(leaves[2], 0, hosts[2], 0),
         ],
+        "drawings": [
+            # OSPF + BGP between loopbacks: the RR and every VTEP, no host.
+            ellipse(-424, -300, 900, 470),
+            note(388, -265, "OSPF\nLo + BGP"),
+            # The VTEPs with their labels.
+            rectangle(-384, -70, 820, 160),
+            note(-376, -66, "Leafs"),
+            note(-40, -244, "RR"),
+        ],
     }
 
 
@@ -322,7 +414,10 @@ def project(name):
         "supplier": None,
         "topology": {
             "computes": [],
-            "drawings": [],
+            "drawings": [
+                {**item, "drawing_id": uid("drawing", name, index)}
+                for index, item in enumerate(topo.get("drawings", []))
+            ],
             "links": topo["links"],
             "nodes": topo["nodes"],
         },
