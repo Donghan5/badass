@@ -14,7 +14,7 @@
 VM      ?= $(or $(BADASS_VM_NAME),badass-vm)
 VAGRANT ?= vagrant
 
-.PHONY: up gui ssh halt destroy reload provision images p1 p2 p2m p3 lab-down ps clean export-p1 export-p2 export-p3 export-all gns3-project
+.PHONY: up gui ssh halt destroy reload provision images p1 p2 p2m p3 lab-down ps clean pack
 
 up:
 	$(VAGRANT) up
@@ -38,10 +38,6 @@ reload:
 images:
 	$(VAGRANT) provision --provision-with images
 
-## re-register GNS3 templates + the P1/P2/P3 projects inside the VM
-gns3-project:
-	$(VAGRANT) provision --provision-with projects
-
 ## ---------------------------------------------------------------- the lab --
 p1:
 	$(VAGRANT) ssh -c 'sudo /badass/lab/run.sh test p1'
@@ -55,14 +51,6 @@ ps:
 lab-down:
 	$(VAGRANT) ssh -c 'sudo /badass/lab/run.sh down'
 
-export-p1:
-	$(VAGRANT) ssh -c 'python3 /badass/tools/portable.py export P1'
-
-export-p2:
-	$(VAGRANT) ssh -c 'python3 /badass/tools/portable.py export P2 P2-multicast'
-
-export-p3:
-	$(VAGRANT) ssh -c 'python3 /badass/tools/portable.py export P3'
-
-export-all:
-	$(VAGRANT) ssh -c 'python3 /badass/tools/portable.py export P1 P2 P2-multicast P3'
+## add the docker images to the portable projects exported from the GNS3 GUI
+pack:
+	$(VAGRANT) ssh -c 'cd /badass && sh tools/pack-images.sh P1/P1.gns3project P2/P2.gns3project P3/P3.gns3project'

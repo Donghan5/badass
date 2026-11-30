@@ -49,7 +49,7 @@ Vagrant.configure("2") do |config|
   config.vm.provision "desktop",   type: "shell", path: "provision/20-desktop.sh"
   config.vm.provision "gns3",      type: "shell", path: "provision/30-gns3.sh"
   config.vm.provision "images",    type: "shell", path: "provision/40-images.sh"
-  config.vm.provision "projects",  type: "shell", path: "provision/50-gns3-projects.sh"
+  config.vm.provision "gns3conf",  type: "shell", path: "provision/50-gns3-settings.sh"
   # Start the first desktop session after GNS3 and its autostart entry exist.
   config.vm.provision "display",   type: "shell", inline: "systemctl start lightdm" if VM_GUI
 
@@ -61,10 +61,8 @@ Vagrant.configure("2") do |config|
        * ssh in with:        vagrant ssh
        * the repo lives at:  /badass   (same files as on your host)
 
-     P1 is ready:
-       - docker images  badass/host:latest  and  badass/router:latest
-       - GNS3 templates "badass host" and "badass router" in the device list
-       - project "P1" already contains host_pzinurov-1 and routeur_pzinurov
+     Ready: docker images  badass/host:latest  and  badass/router:latest
+     Next:  register them as GNS3 templates and draw P1 (see README)
 
      Check it without the GUI:   vagrant ssh -c 'sudo /badass/lab/run.sh test p1'
     ===========================================================================

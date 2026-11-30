@@ -38,7 +38,10 @@ p2_up() {
 # Exercise both the VXLAN data plane and the packets visible on the underlay.
 check_p2() {
   local mode=${1:-static} n mac capture pid
+  local peer
   for n in "$P2_R1" "$P2_R2"; do
+    # each VTEP must point at the OTHER one: R1 (.1) -> .2, R2 (.2) -> .1
+    if [ "$n" = "$P2_R1" ]; then peer=10.1.1.2; else peer=10.1.1.1; fi
     expect_out "$n: VNI 10 and UDP 4789" 'vxlan id 10 .*dstport 4789' \
       sh_in "$n" ip -d link show vxlan10
     expect_out "$n: VXLAN attached to br0" 'master br0' \
@@ -47,7 +50,7 @@ check_p2() {
       expect_out "$n: multicast group" 'group 239\.1\.1\.1' \
         sh_in "$n" ip -d link show vxlan10
     else
-      expect_out "$n: static remote VTEP" 'remote 10\.1\.1\.[12]' \
+      expect_out "$n: static remote VTEP is $peer" "remote ${peer//./\\.} " \
         sh_in "$n" ip -d link show vxlan10
     fi
   done
@@ -60,8 +63,11 @@ check_p2() {
   expect "host 1 reaches host 2" retry 8 sh_in "$P2_H1" ping -c 1 -W 1 30.1.1.2
   expect "host 2 reaches host 1" sh_in "$P2_H2" ping -c 2 -W 1 30.1.1.1
   mac=$(sh_in "$P2_H2" cat /sys/class/net/eth1/address)
-  expect_out "remote host MAC learned in VXLAN FDB" "$mac.*dst 10\.1\.1\.2" \
+  expect_out "$P2_R1 learned host 2 MAC via 10.1.1.2" "$mac.*dst 10\.1\.1\.2" \
     sh_in "$P2_R1" bridge fdb show dev vxlan10
+  mac=$(sh_in "$P2_H1" cat /sys/class/net/eth1/address)
+  expect_out "$P2_R2 learned host 1 MAC via 10.1.1.1" "$mac.*dst 10\.1\.1\.1" \
+    sh_in "$P2_R2" bridge fdb show dev vxlan10
   wait "$pid" || true  # timeout terminates the capture after 12 seconds
   expect_out "capture contains VXLAN VNI 10" 'vni 10' cat "$capture"
   expect_out "capture contains encapsulated ICMP" 'ICMP echo' cat "$capture"

@@ -22,8 +22,6 @@ an XFCE desktop with **GNS3 already open**, and inside it:
 | Docker engine | the backend GNS3 builds its nodes from |
 | `badass/host:latest` | image 1 — alpine (= busybox), no IP by default |
 | `badass/router:latest` | image 2 — alpine + FRRouting: `zebra`, `bgpd`, `ospfd`, `isisd` |
-| GNS3 templates | *badass host* and *badass router*, ready in the device list |
-| GNS3 project **P1** | already contains `host_pzinurov-1` and `routeur_pzinurov` |
 | `/badass` | this repository, shared with your host — edit configs here |
 
 The subject requires the project to be done **inside a VM**; it is. The VM is
@@ -46,9 +44,19 @@ make halt        # stop   /   make destroy   to throw it away
 
 ## Two ways to run a part
 
-**1. GNS3 (the deliverable).** Open the `P1` project, press ▶. Each node runs
-its own committed configuration file at start-up, so the topology comes up
-configured. Right-click → *Console* to get a shell.
+**1. GNS3 (the deliverable).** Open the `P1` project, press ▶. Every node
+boots unconfigured (routers with their FRR daemons running on an empty
+configuration). Right-click → *Console*, then apply the node's committed file
+by pasting it:
+
+```sh
+cat > /tmp/cfg <<'EOF'
+# ... paste the whole content of e.g. P1/routeur_pzinurov here ...
+EOF
+sh /tmp/cfg
+```
+
+Going through a file keeps `set -e` from killing the console shell on error.
 
 **2. The headless lab (the fast loop).** The same images and the *same*
 configuration files, wired with plain `veth` pairs instead of ubridge:
@@ -73,13 +81,13 @@ provision/           how the VM is built, step by step
 P1/images/host/     image 1  (busybox end device)
 P1/images/router/   image 2  (FRR router / VTEP)
 lab/                 headless topology builder + checks
-tools/gns3gen.py     generates GNS3 templates and project files
+tools/pack-images.sh adds the docker images to a GUI-exported project
 P1/ P2/ P3/          one commented configuration file per piece of equipment
 ```
 
-The per-equipment files in `P1/`, `P2/` and `P3/` are the real thing: they are
-baked into the images, executed by the GNS3 nodes *and* by the headless lab.
-They are not documentation written after the fact.
+The per-equipment files in `P1/`, `P2/` and `P3/` are the real thing: the same
+file is pasted into a GNS3 console and executed by the headless lab. The images
+carry no node configuration.
 
 ---
 
@@ -93,11 +101,10 @@ in its examples are not required.
 
 P3 uses `routeur_pzinurov-1` for the RR and `routeur_pzinurov-2..4` for VTEPs.
 The node configuration filename, GNS3 node name and FRR hostname match.
-P2's `_s` / `_g` configuration suffixes select static / multicast mode for
-the same router. `P2-multicast` is a project name, not an equipment prefix;
-the main static submission remains `P2/P2.gns3project`.
+Both P2 modes use `P2/P2.gns3project`. Apply the `_s` files to the routers
+for static VXLAN or the `_g` files for multicast VXLAN.
 
-Renaming requires updating `lab/env.sh`, `tools/gns3gen.py`,
+Renaming requires updating `lab/env.sh`, the GNS3 node names,
 node configuration filenames and their internal references together, followed
 by rebuilding images and exports; changing `LOGIN` alone is insufficient.
 
@@ -132,65 +139,115 @@ configured by default."*
 | part | state |
 |---|---|
 | P1 | headless checks: 20/20; main and auxiliary consoles use separate port pairs; no global IPv4 on any interface |
-| P2 static | headless checks: 11/11, including bidirectional ping, remote MAC learning and VXLAN/ICMP capture |
-| P2 multicast | headless checks: 12/12, including multicast VXLAN packets |
-| P3 | headless checks: 22/22, covering OSPF, EVPN type 3, MAC-only type 2 reflection, all six directed host pairs and OSPF/VXLAN/ICMP capture |
+| P2 static | headless checks: 12/12, including bidirectional ping, remote MAC learning on both routers and VXLAN/ICMP capture |
+| P2 multicast | headless checks: 13/13, including multicast VXLAN packets |
+| P3 | headless checks: 25/25, covering OSPF, initial EVPN type 3 routes, absence of type 2 before host activation, MAC-only type 2 reflection, all six directed host pairs and OSPF/VXLAN/ICMP capture |
 
 Checks were run with rootless Podman in an isolated network namespace on the
-development host. Generated topology JSON was also validated against GNS3
-2.2.55 schemas. Portable images were restored into an empty Podman store, and
-the generated P1 router startup was checked without mounting repository files.
-GUI import/start inside the VirtualBox VM still needs checking;
-the development host lacks `/dev/vboxdrv`.
+development host. The GNS3 projects are drawn by hand in the VM's GUI.
 
 `sudo /badass/lab/run.sh test p3` starts hosts with their access interfaces down,
 waits for EVPN routes, then sends ARP probes from `0.0.0.0` to demonstrate MAC
 learning without assigning IPv4. It finally applies host addresses and tests
 connectivity. For manual staged inspection use `up p3 --staged`.
 
-## Portable projects
+## Building the GNS3 projects (GUI, GNS3 2.2)
 
-`tools/gns3gen.py` defines the topologies, canvas included: routers use the
-subject's *route switch processor* icon, P2 circles the VXLAN, and P3 circles
-the OSPF + BGP area and frames the leaves, as in the subject's figures.
-The submitted `P1/P1.gns3project`, `P2/P2.gns3project`,
-`P2/P2-multicast.gns3project` and `P3/P3.gns3project` ZIPs
-contain `project.gns3`, both actual Docker images and a `load-images.sh` restore
-script. Duplicate uncompressed `.gns3` files are not kept in the repository;
-VM provisioning generates its working copies under `~/GNS3/projects/`.
+**1. Templates — once.** *Edit → Preferences → Docker → Docker containers →
+New*:
 
-GNS3 2.2 skips Docker images in its normal `include_images` export. Our ZIPs
-therefore carry `docker save` archives under `docker-images/`. Before importing
-a portable project on a fresh machine, inside the VM:
+| wizard page | badass host | badass router |
+|---|---|---|
+| server | *Run this Docker container locally* | same |
+| image | *Existing image* → `badass/host:latest` | `badass/router:latest` |
+| name | `host` | `routeur` |
+| adapters | 2 | 4 |
+| start command | empty (image `CMD`) | empty (starts FRR, then `/bin/sh`) |
+| console type | telnet | telnet |
+| environment | empty | empty |
+
+Then *Edit* the template → *General settings* → *Default name format*:
+`host_pzinurov-{0}` / `routeur_pzinurov-{0}`, so dropped nodes get the login
+in their name. The node name is also the container's hostname.
+
+**2. Topology.** *File → New blank project* named `P1`, `P2`, or `P3`.
+Drag the templates from *End devices* onto the canvas, rename a node
+with right-click → *Change hostname* where the default does not fit
+(`routeur_pzinurov` in P1), cable with *Add a link*, ▶ to start, right-click →
+*Console*, paste the node's file (see *Two ways to run a part*).
+
+**3. Export.** *File → Export portable project*, save as `P1/P1.gns3project`
+(tick *Include base images*; it changes nothing for Docker). GNS3 never packs
+Docker images, so add them afterwards:
 
 ```sh
-unzip /badass/P1/P1.gns3project -d /tmp/badass-p1-import
-sh /tmp/badass-p1-import/load-images.sh
-# GNS3: File -> Import portable project -> /badass/P1/P1.gns3project
+make pack          # = sh tools/pack-images.sh P1/P1.gns3project ... in the VM
 ```
 
-The same procedure applies to P2 and P3. For P3, start only routers first to
-inspect type 3 routes. Hosts start in a shell without applying their IPv4
-configuration; later run `sh /badass/P3/host_pzinurov-N` in each host console.
-Routers use `routeur_pzinurov-N` consistently in configuration filenames,
-GNS3 node names and FRR hostnames.
-
-After changing node configurations, rebuild images before exporting:
+**4. Import on a fresh machine.**
 
 ```sh
-make images
-make export-all
-# Or inside the VM:
-python3 /badass/tools/portable.py verify /badass/P1/P1.gns3project
+unzip -o P1/P1.gns3project load-images.sh 'docker-images/*' -d /tmp/p1
+sh /tmp/p1/load-images.sh
+# GNS3: File -> Import portable project -> P1/P1.gns3project
 ```
 
-Exports use `gns3gen.py` definitions, not manual GUI edits. Verification checks
-topology consistency, ZIP integrity and image manifests/configuration/layers.
-`.dockerignore` keeps exported images out of subsequent Docker build contexts.
+### Demonstrating both P2 modes in GNS3
+
+1. Import `P2/P2.gns3project` and start the nodes. Apply the two router `_s`
+   files and the two host files in their respective consoles.
+2. Start a packet capture on either router-to-switch link before the first ping.
+   From host 1 run `ping -c 3 30.1.1.2`, then from host 2 run
+   `ping -c 3 30.1.1.1`. In Wireshark, use `vxlan.vni == 10` to inspect
+   the encapsulated ICMP and the outer destination address.
+3. On both routers, run `ip -d link show vxlan10` to check VNI 10 and the
+   peer address, `bridge link show master br0` to check bridge membership,
+   and `brctl showmacs br0` or `bridge fdb show dev vxlan10` to see learned
+   MAC addresses.
+4. Stop and start the P2 nodes in the same project. Check `ip -br addr` and
+   `ip -br link` before applying the next mode. The P2 IPv4 addresses,
+   `br0`, and `vxlan10` should be absent. If state persists, use a fresh
+   import of the same archive. Reapply both host files and use the router
+   `_g` files this time. Repeat the ping, capture, and MAC checks.
+5. In multicast mode, confirm `group 239.1.1.1` in the router output.
+   Use `vxlan.vni == 10 && ip.dst == 239.1.1.1` in Wireshark to show the
+   initial flooded traffic, such as the ARP request. Learned unicast traffic
+   can use the remote VTEP address.
+
+### Demonstrating staged EVPN in GNS3
+
+1. Import `P3/P3.gns3project`. Start only the four routers and apply their
+   respective `P3/routeur_pzinurov-*` files from the consoles. On the route
+   reflector, confirm three full OSPF adjacencies and three established EVPN
+   sessions with `vtysh -c 'show ip ospf neighbor'` and
+   `vtysh -c 'show bgp l2vpn evpn summary'`. Start a packet capture on the
+   link between the route reflector and `routeur_pzinurov-2`.
+2. On the route reflector and the VTEPs, run
+   `vtysh -c 'show bgp l2vpn evpn'`. Look for type 3 (`[3]:`) routes and
+   confirm that no type 2 (`[2]:`) routes are present. On a VTEP, run
+   `vtysh -c 'show evpn vni'` to check VNI 10.
+3. Start only `host_pzinurov-1` and leave its setup script unapplied. On
+   the host, run `ip -4 -br addr show dev eth1` to confirm there is no
+   IPv4 address on the access interface, and
+   `cat /sys/class/net/eth1/address` to get its MAC. Look for a MAC-only
+   type 2 route for that MAC on the route reflector and on a remote VTEP
+   such as `routeur_pzinurov-4`. If the route is absent, check whether
+   `eth1` is up and run `ip link set eth1 up` if needed. If the route
+   still does not appear, run `arping -D -I eth1 -c 2 20.1.1.250` on the
+   host to send ARP probes from `0.0.0.0`, then check the routes again.
+4. Start the other two hosts and apply all three `P3/host_pzinurov-*`
+   files in their respective consoles. Ping the other two addresses from
+   each host (`20.1.1.1`, `20.1.1.2`, and `20.1.1.3`).
+5. In Wireshark, use `vxlan.vni == 10 && icmp` to show the encapsulated
+   echo requests and replies, and `ospf` to show the underlay packets.
+
+The headless lab sends an explicit ARP probe for the MAC-learning stage.
+Whether GNS3 starts the host interface and emits a frame on its own still
+needs to be checked in the submission VM.
 
 ### Notes from building it
 
-Three things that cost real time and are worth remembering:
+Things that cost real time and are worth remembering:
 
 * **FRR 10 needs `mgmtd`.** Since FRR 9/10 the `interface … / ip address …`
   configuration is owned by `mgmtd`, not `zebra`. Without it every interface
@@ -199,6 +256,3 @@ Three things that cost real time and are worth remembering:
 * **busybox `pgrep -x` matches the whole command line**, not the process name,
   so `pgrep -x zebra` never matches `/usr/lib/frr/zebra -d …`. The image uses
   `pidof` instead.
-* **GNS3 validates `container_id`** as a real docker id, so a node with
-  `"container_id": ""` is rejected with a schema error at project open.
-  `tools/gns3gen.py` omits the key.

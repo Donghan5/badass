@@ -60,6 +60,13 @@ node_pid() { $DOCKER inspect -f '{{.State.Pid}}' "$(container_name "$1")" 2>/dev
 # nsx <node> <cmd...>   run a command in the node's network namespace (host fs)
 nsx() { local n=$1; shift; nsenter -t "$(node_pid "$n")" -n -- "$@"; }
 
+# fresh <image> <cmd...>  run a command in a throwaway container of <image>,
+# with no repository mount and no node configuration: the image's own default
+fresh() {
+  local image=$1; shift
+  $DOCKER run --rm --privileged --network none --label "$LABEL=1" "$image" "$@"
+}
+
 # sh_in <node> <cmd...> run a command *inside* the container
 sh_in() { local n=$1; shift; $DOCKER exec "$(container_name "$n")" "$@"; }
 
@@ -157,13 +164,37 @@ expect_out() {
   # "|| true": a probe returning non-zero is a failed check, not a reason to
   # abort the whole run (run.sh is set -e)
   out=$("$@" 2>&1) || true
-  if printf '%s\n' "$out" | grep -Eq "$re"; then
+  if grep -Eq "$re" <<<"$out"; then
     ok "$d"
   else
     ko "$d"
     printf '        expected /%s/ in:\n' "$re"
     printf '%s\n' "$out" | sed 's/^/        | /' | head -20
   fi
+}
+
+# expect_empty <description> <command...>  -- command must succeed AND print
+# nothing.  A failing probe also prints nothing, so its exit status is checked
+# first: "no output" from a command that did not run is not evidence.
+expect_empty() {
+  local d=$1; shift
+  local out rc=0
+  out=$("$@" 2>&1) || rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "${out//[[:space:]]/}" ]; then
+    ok "$d"
+  else
+    ko "$d"
+    printf '        expected success with no output, got exit %s:\n' "$rc"
+    printf '%s\n' "$out" | sed 's/^/        | /' | head -20
+  fi
+}
+
+# node_running <node>  -- the container exists and has a live init process
+# (docker reports Pid 0 for a stopped container, so "non-empty" is not enough)
+node_running() {
+  local p
+  p=$(node_pid "$1") || return 1
+  [ -n "$p" ] && [ "$p" -gt 0 ]
 }
 
 # retry <seconds> <command...>  -- poll until the command succeeds

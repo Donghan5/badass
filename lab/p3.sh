@@ -52,8 +52,18 @@ p3_up() {
 }
 
 # Run against p3_up --staged: hosts initially have down/unaddressed access ports.
+# Fails when the query itself fails; only "no matching route" is an empty success.
 evpn_routes() {
-  sh_in "$1" vtysh -c 'show bgp l2vpn evpn' | grep -E '^ [* >is]+\[[23]\]:' || true
+  local out
+  out=$(sh_in "$1" vtysh -c 'show bgp l2vpn evpn') || return 1
+  printf '%s\n' "$out" | grep -E '^ [* >is]+\[[23]\]:' || true
+}
+
+# no_type2 <node>  -- the EVPN query succeeds and holds no type 2 route
+no_type2() {
+  local routes
+  routes=$(evpn_routes "$1") || return 1
+  [[ $routes != *"[2]:"* ]]
 }
 
 fabric_ready() {
@@ -61,7 +71,13 @@ fabric_ready() {
     python3 -c 'import json,sys; p=json.load(sys.stdin).get("peers",{}); sys.exit(not (len(p)==3 and all(v.get("state")=="Established" for v in p.values())))'
 }
 
-route_present() { evpn_routes "$1" | grep -Fq "$2"; }
+# no pipe into grep -q: under pipefail an early-exiting grep can SIGPIPE the
+# producer and turn a match into a failure
+route_present() {
+  local routes
+  routes=$(evpn_routes "$1") || return 1
+  [[ $routes == *"$2"* ]]
+}
 
 check_p3() {
   local n mac routes capture pid src dst
@@ -72,8 +88,9 @@ check_p3() {
   for n in 2 3 4; do
     expect "type 3 route from VTEP 1.1.1.$n" retry 20 route_present "$P3_RR" "[3]:[0]:[32]:[1.1.1.$n]"
   done
-  routes=$(evpn_routes "$P3_RR")
-  expect "no type 2 route before host activation" test "${routes#*\[2\]}" = "$routes"
+  for n in "$P3_RR" "$P3_L2" "$P3_L3" "$P3_L4"; do
+    expect "$n: no type 2 route before host activation" no_type2 "$n"
+  done
   for n in "$P3_L2" "$P3_L3" "$P3_L4"; do
     expect_out "$n: VNI 10 without data-plane learning" 'vxlan id 10 .*nolearning' \
       sh_in "$n" ip -d link show vxlan10
@@ -83,8 +100,8 @@ check_p3() {
   # assigning IPv4 to the host. Merely opening a console need not send a frame.
   sh_in "$P3_H1" ip link set eth1 up
   expect "unaddressed host sends Ethernet probes" sh_in "$P3_H1" arping -D -I eth1 -c 2 20.1.1.250
-  expect_out "host 1 still has no global IPv4" '^$' \
-    sh_in "$P3_H1" sh -c "ip -4 -o addr show scope global | tr -d '\n'"
+  expect_empty "host 1 still has no global IPv4" \
+    sh_in "$P3_H1" ip -4 -o addr show scope global
   mac=$(sh_in "$P3_H1" cat /sys/class/net/eth1/address)
   expect "RR learns MAC-only type 2" retry 15 route_present "$P3_RR" "[2]:[0]:[48]:[$mac]"
   expect "remote VTEP learns reflected type 2" retry 15 route_present "$P3_L4" "[2]:[0]:[48]:[$mac]"

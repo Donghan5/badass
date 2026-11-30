@@ -23,17 +23,21 @@ p1_up() {
 check_p1() {
   echo
   info "P1 - image 1: $P1_HOST"
-  expect     "node is running"                       test -n "$(node_pid "$P1_HOST")"
+  expect     "node is running"                       node_running "$P1_HOST"
   expect_out "busybox is present"      'BusyBox'     sh_in "$P1_HOST" busybox
   expect_out "/bin/sh is busybox ash"  'busybox'     sh_in "$P1_HOST" readlink -f /bin/sh
   expect_out "iproute2 available"      'bin/ip$' \
                                      sh_in "$P1_HOST" sh -c 'command -v ip' 
-  expect_out "no IPv4 address by default" '^$' \
-      sh_in "$P1_HOST" sh -c "ip -4 -o addr show scope global | tr -d '\n'"
+  # "No IP address should be configured by default": the IMAGE, before any
+  # node configuration is applied (a fresh container, nothing mounted)
+  expect_empty "image has no IPv4 address by default" \
+      fresh "$IMG_HOST" ip -4 -o addr show scope global
+  expect_empty "still no IPv4 address after the P1 config" \
+      sh_in "$P1_HOST" ip -4 -o addr show scope global
 
   echo
   info "P1 - image 2: $P1_ROUTER"
-  expect     "node is running"                       test -n "$(node_pid "$P1_ROUTER")"
+  expect     "node is running"                       node_running "$P1_ROUTER"
   expect_out "busybox is present"      'BusyBox'     sh_in "$P1_ROUTER" busybox
 
   # the four routing engines the subject enumerates
@@ -58,8 +62,11 @@ check_p1() {
   expect_out "IS-IS instance is live" 'Area BADASS' \
       sh_in "$P1_ROUTER" vtysh -c 'show isis summary'
 
-  expect_out "no global IPv4 address, including on loopback" '^$' \
-      sh_in "$P1_ROUTER" sh -c "ip -4 -o addr show scope global | tr -d '\n'"
+  # the image's boot path (frr-start on the empty frr.conf) adds no address
+  expect_empty "image has no IPv4 address by default, FRR started" \
+      fresh "$IMG_ROUTER" sh -c 'frr-start >/dev/null 2>&1 && ip -4 -o addr show scope global'
+  expect_empty "still no global IPv4 after the P1 config, loopback included" \
+      sh_in "$P1_ROUTER" ip -4 -o addr show scope global
   expect_out "BGP router-id is configured without an interface IP" 'bgp router-id 1\.1\.1\.254' \
       sh_in "$P1_ROUTER" vtysh -c 'show running-config'
 }

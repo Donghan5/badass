@@ -9,7 +9,7 @@
 #
 #  This script is therefore a proof sheet: it shows that the image really is
 #  busybox based and that the node boots clean.
-#  Run it from the GNS3 console:   sh /badass/P1/host_pzinurov-1
+#  Apply: paste this file into the node's GNS3 console (see README).
 # ===========================================================================
 set -e
 
