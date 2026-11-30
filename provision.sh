@@ -10,7 +10,7 @@
 #   5. the two images     built from P1/host and P1/router
 #   6. GNS3 settings      GNS3 profile "ready", with the two images registered
 #                         as templates
-#   7. session            clipboard sharing; GNS3 in the Applications menu
+#   7. session            screen follows the window; GNS3 in the Applications menu
 #                         opens like make up
 #   8. boot cleanup       remove what GNS3 leaves behind when the VM is
 #                         switched off with a project open
@@ -171,15 +171,26 @@ JSON
 }
 gns3_profile "$GNS3_CFG/profiles/ready" "$HOME_DIR/GNS3/ready" 3081
 
-echo "==> 7. session: clipboard, no screen blanking, GNS3 in the menu"
-# VBoxClient comes with the box's Guest Additions but is not on the PATH
-ln -sf /opt/VBoxGuestAdditions-*/bin/VBoxClient /usr/local/bin/VBoxClient
+echo "==> 7. session: screen size, no screen blanking, GNS3 in the menu"
+# The box's Guest Additions start the clipboard sharing themselves. They also
+# pass the VM window's size to the VM as the screen's preferred mode, but
+# nothing applies it - the screen stays 800x600. This applies it, so the
+# screen follows the window.
+cat > /usr/local/bin/badass-autoresize <<'SH'
+#!/bin/sh
+while sleep 1; do
+    xrandr | sed -n "/^Virtual-1 /,/^[^ ]/p" | grep -m1 "+" | grep -q "\*" ||
+        xrandr --output Virtual-1 --preferred
+done
+SH
+chmod +x /usr/local/bin/badass-autoresize
+rm -f /usr/local/bin/VBoxClient
 mkdir -p "$HOME_DIR/.config/autostart" "$HOME_DIR/Desktop"
 cat > "$HOME_DIR/.config/autostart/badass.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=BADASS session
-Exec=sh -c "xset s off; xset -dpms; VBoxClient --clipboard; VBoxClient --vmsvga"
+Exec=sh -c "xset s off; xset -dpms; exec badass-autoresize"
 DESKTOP
 # GNS3 is not opened at login: "make up" opens it. The Applications menu's
 # GNS3 does the same (started bare, GNS3 would open on its project dialog).
@@ -215,5 +226,9 @@ systemctl enable gns3-cleanup.service
 echo "==> 9. the ready version: P1, P2, P2-multicast and P3, pre-built"
 sudo -u vagrant -H python3 /badass/scripts/ready.py \
     || echo "    not built now - make up builds it anyway"
+
+# On the first build the desktop was installed after boot, so nothing has
+# started it yet; later boots start it by themselves.
+systemctl is-active -q lightdm || systemctl start lightdm
 
 echo "==> done"

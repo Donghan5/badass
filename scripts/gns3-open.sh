@@ -22,11 +22,15 @@ python3 /badass/scripts/ready.py >/dev/null || exit 1    # fresh from the node f
 
 # right after boot the desktop takes a few seconds to log in
 i=0
-until pgrep -u "$(id -u)" -x xfce4-session >/dev/null; do
+until session=$(pgrep -u "$(id -u)" -x xfce4-session); do
     i=$((i + 1))
     [ $i -gt 120 ] && { echo "the VM's desktop did not come up"; exit 1; }
     sleep 1
 done
+# Both times GNS3 hung or died while starting, the desktop had logged in only
+# seconds before. Give it 20 s to settle.
+age=$(ps -o etimes= -p "$session" | tr -d ' ')
+[ "$age" -lt 20 ] && sleep $((20 - age))
 
 # start GNS3 inside the desktop session, detached from this terminal; its own
 # output goes to a log, so if it ever fails to start we can see why
@@ -64,5 +68,5 @@ if [ $rc != 0 ]; then
     exit 1
 fi
 
-echo "GNS3 is open in the VM's window, on P3 (give OSPF and BGP 45 s)."
+echo "GNS3 is open in the VM's window, on P3 (give OSPF and BGP a few seconds)."
 echo "Other parts: File > Open project > P1, P2 or P2-multicast."
