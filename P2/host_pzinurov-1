@@ -1,9 +1,10 @@
-#!/bin/sh
-# P2 / host_pzinurov-1 - end device                     image: badass/host
+# host_pzinurov-1  -  end device of part 2
 #
-# eth1 is plugged into routeur_pzinurov-1's br0.  The host knows nothing of
-# VXLAN: for it 30.1.1.0/24 is a plain Ethernet segment shared with the other
-# host.  Same file for the static and the multicast mode.
+#     host_pzinurov-1 eth1 ---- eth1 routeur_pzinurov-1
+#
+# The host just sits on the flat network 30.1.1.0/24. It does not know that
+# its frames cross a VXLAN tunnel between the two routers.
+
 set -e
 
 ip addr add 30.1.1.1/24 dev eth1

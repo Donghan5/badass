@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""
+Build the FULLY MADE projects: P1, P2, P2-multicast and P3, already drawn, in
+their own GNS3 profile ("ready", projects in ~/GNS3/ready).
+
+Every node is created exactly as you would by hand - from the two templates,
+renamed, linked port to port - and the subject's annotations are drawn too
+(the red ellipses, the blue "Leafs" rectangle, the notes). The only addition:
+a node that has a file in P2/ or P3/ gets a copy of it in its project, under
+/config, and a start command that runs it. So opening a project starts the
+nodes (the projects are set to start them automatically) and each one
+configures itself from the very same file you would paste into its console.
+
+"make up" runs this first, so the projects always match the files. It
+rebuilds these four projects and touches nothing else.
+"""
+import base64, configparser, json, os, shutil, subprocess, sys, time, urllib.request
+
+PROFILE_DIR = os.path.expanduser("~/.config/GNS3/2.2/profiles/ready")
+PROJECTS = os.path.expanduser("~/GNS3/ready")
+PORT = 3099                       # a private server, just for building
+HOST = "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd"     # template "badass host"
+ROUTER = "9c0edc46-ff18-57bb-93bf-6400ceb85c67"   # template "badass router"
+SWITCH = "Ethernet switch"
+SIZE = {HOST: (65, 59), ROUTER: (51, 66), SWITCH: (72, 32)}   # icon sizes
+LABEL = "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;"
+RED, BLUE = "#ff0000", "#4a90d9"
+
+
+# ----------------------------------------------- annotations, as GNS3 draws them
+def ellipse(cx, cy, rx, ry, color):
+    return ('<svg width="%d" height="%d"><ellipse cx="%d" cy="%d" rx="%d" ry="%d" fill="#ffffff" '
+            'fill-opacity="0.0" stroke="%s" stroke-width="2" /></svg>' % (2*rx, 2*ry, rx, ry, rx, ry, color),
+            cx - rx, cy - ry, 0)
+
+def rectangle(x, y, w, h, color):
+    return ('<svg width="%d" height="%d"><rect width="%d" height="%d" fill="#ffffff" '
+            'fill-opacity="0.0" stroke="%s" stroke-width="2" /></svg>' % (w, h, w, h, color),
+            x, y, 0)
+
+def note(x, y, text):
+    lines = text.split("\n")
+    return ('<svg width="%d" height="%d"><text fill="#000000" fill-opacity="1.0" font-family="TypeWriter" '
+            'font-size="10.0" font-weight="bold">%s</text></svg>' % (9 * max(map(len, lines)), 16 * len(lines), text),
+            x, y, 2)
+
+
+# ------------------------------------- the topologies, laid out like the subject
+# nodes: {name: (template, centre x, centre y)}    links: (node, port, node, port)
+P2_NODES = {"Switch_pzinurov": (SWITCH, 0, -150),
+            "routeur_pzinurov-1": (ROUTER, -190, -30), "routeur_pzinurov-2": (ROUTER, 190, -30),
+            "host_pzinurov-1": (HOST, -280, 125), "host_pzinurov-2": (HOST, 280, 125)}
+P2_LINKS = [("host_pzinurov-1", 1, "routeur_pzinurov-1", 1),
+            ("routeur_pzinurov-1", 0, "Switch_pzinurov", 0),
+            ("routeur_pzinurov-2", 0, "Switch_pzinurov", 1),
+            ("host_pzinurov-2", 1, "routeur_pzinurov-2", 1)]
+P2_DRAWINGS = [ellipse(0, -90, 290, 125, RED), note(295, -130, "VXLAN")]
+
+TOPOLOGIES = {
+    "P1": dict(files="P1", zoom=100, links=[], drawings=[],
+               nodes={"host_pzinurov-1": (HOST, -150, 0), "routeur_pzinurov": (ROUTER, 100, -30)}),
+    "P2": dict(files="P2", suffix="_s", zoom=90, nodes=P2_NODES, links=P2_LINKS, drawings=P2_DRAWINGS),
+    "P2-multicast": dict(files="P2", suffix="_g", zoom=90, nodes=P2_NODES, links=P2_LINKS, drawings=P2_DRAWINGS),
+    "P3": dict(files="P3", zoom=90,
+               nodes={"routeur_pzinurov-1": (ROUTER, 0, -150),
+                      "routeur_pzinurov-2": (ROUTER, -220, -30), "routeur_pzinurov-3": (ROUTER, 0, -30),
+                      "routeur_pzinurov-4": (ROUTER, 220, -30),
+                      "host_pzinurov-1": (HOST, -220, 125), "host_pzinurov-2": (HOST, 0, 125),
+                      "host_pzinurov-3": (HOST, 220, 125)},
+               links=[("routeur_pzinurov-1", 0, "routeur_pzinurov-2", 0), ("routeur_pzinurov-1", 1, "routeur_pzinurov-3", 1),
+                      ("routeur_pzinurov-1", 2, "routeur_pzinurov-4", 2), ("routeur_pzinurov-2", 1, "host_pzinurov-1", 1),
+                      ("routeur_pzinurov-3", 0, "host_pzinurov-2", 0), ("routeur_pzinurov-4", 0, "host_pzinurov-3", 0)],
+               drawings=[ellipse(0, -80, 340, 135, RED), note(235, -205, "OSPF\nLo + BGP"),
+                         rectangle(-295, -100, 590, 130, BLUE), note(-288, -98, "Leafs"),
+                         note(-55, -158, "RR")]),
+}
+
+# what a node runs at start: its file, then a shell for the console.
+# A router first starts its routing daemons, as the image normally does.
+START = {HOST: 'sh -c "sh /config/{f}; exec sh"',
+         ROUTER: 'sh -c "/usr/lib/frr/frrinit.sh start >/dev/null; sh /config/{f}; exec sh"'}
+
+
+def api(method, path, body=None):
+    req = urllib.request.Request("http://127.0.0.1:%d/v2%s" % (PORT, path), method=method,
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", **AUTH})
+    try:
+        with urllib.request.urlopen(req) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        sys.exit("GNS3 refused %s %s: %s" % (method, path, e.read().decode(errors="replace")))
+
+
+def build(name, files, nodes, links, drawings, zoom, suffix=""):
+    path = os.path.join(PROJECTS, name)
+    pid = api("POST", "/projects", {"name": name, "path": path})["project_id"]
+    api("PUT", "/projects/" + pid, {"auto_start": True, "show_interface_labels": True, "zoom": zoom})
+    switch = [t["template_id"] for t in api("GET", "/templates") if t["name"] == SWITCH][0]
+
+    ids, configs = {}, {}
+    for node, (tpl, cx, cy) in nodes.items():
+        w, h = SIZE[tpl]
+        n = api("POST", "/projects/%s/templates/%s" % (pid, switch if tpl == SWITCH else tpl),
+                {"x": int(cx - w / 2), "y": int(cy - h / 2), "compute_id": "local"})
+        props = {"name": node}
+        f = node + suffix if os.path.isfile("/badass/%s/%s%s" % (files, node, suffix)) else node
+        if tpl != SWITCH and os.path.isfile("/badass/%s/%s" % (files, f)):
+            configs[n["node_id"]] = f
+            props["properties"] = {"start_command": START[tpl].format(f=f), "extra_volumes": ["/config"]}
+        api("PUT", "/projects/%s/nodes/%s" % (pid, n["node_id"]), props)
+        ids[node] = (n["node_id"], tpl)
+
+    # label each end with the port's own short name ("eth1"), as the GUI does
+    # when you draw a link by hand - left out, GNS3 would write "1/0"
+    short = {(n["node_id"], q["adapter_number"], q["port_number"]): q["short_name"]
+             for n in api("GET", "/projects/%s/nodes" % pid) for q in n["ports"]}
+    for a, pa, b, pb in links:
+        ends = []
+        for n, p in ((a, pa), (b, pb)):
+            nid, tpl = ids[n]
+            adapter, port = (0, p) if tpl == SWITCH else (p, 0)
+            ends.append({"node_id": nid, "adapter_number": adapter, "port_number": port,
+                         "label": {"text": short[(nid, adapter, port)], "style": LABEL}})
+        api("POST", "/projects/%s/links" % pid, {"nodes": ends})
+
+    for svg, x, y, z in drawings:                # shapes behind the nodes, notes on top
+        api("POST", "/projects/%s/drawings" % pid, {"svg": svg, "x": x, "y": y, "z": z, "locked": z == 0})
+    api("POST", "/projects/%s/close" % pid)
+
+    # the node's file goes where GNS3 keeps the node's /config folder
+    for node_id, f in configs.items():
+        dst = os.path.join(path, "project-files", "docker", node_id, "config")
+        os.makedirs(dst, exist_ok=True)
+        shutil.copy("/badass/%s/%s" % (files, f), dst)
+    print("  %-13s %d nodes, %d links, %d self-configuring" % (name, len(nodes), len(links), len(configs)))
+
+
+if subprocess.run(["pgrep", "-f", "gns3.* --profile ready"], capture_output=True).returncode == 0:
+    sys.exit("GNS3 (fully made) is open - quit it first, then run this again")
+
+cfg = configparser.ConfigParser()
+cfg.read(os.path.join(PROFILE_DIR, "gns3_server.conf"))
+srv = cfg["Server"] if "Server" in cfg else {}
+AUTH = {}
+if srv.get("auth", "false").lower() == "true":
+    AUTH = {"Authorization": "Basic " + base64.b64encode(
+        ("%s:%s" % (srv["user"], srv["password"])).encode()).decode()}
+
+# Remove the old versions BEFORE starting the server: GNS3 registers every
+# project it finds in its folder when it starts, and refuses to create a new
+# one with the name of a project it still knows.
+for name in TOPOLOGIES:
+    shutil.rmtree(os.path.join(PROJECTS, name), ignore_errors=True)
+    if os.path.exists(os.path.join(PROJECTS, name)):
+        # A project that was open when the VM went down keeps files owned by
+        # root (written by its nodes). Remove them the way they were made.
+        subprocess.run(["docker", "run", "--rm", "-v", PROJECTS + ":/p", "badass/host",
+                        "rm", "-rf", "/p/" + name], check=True)
+
+server = subprocess.Popen(["gns3server", "--local", "--profile", "ready", "--port", str(PORT)],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    for _ in range(60):
+        try:
+            api("GET", "/version"); break
+        except OSError:
+            time.sleep(0.5)
+    os.makedirs(PROJECTS, exist_ok=True)
+    print("fully made projects in %s:" % PROJECTS)
+    for name, spec in TOPOLOGIES.items():
+        build(name, **spec)
+finally:
+    server.terminate()
+    server.wait()

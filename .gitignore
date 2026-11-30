@@ -7,3 +7,6 @@ eval-sheet.txt
 __pycache__
 BADASS-REVIEW.md
 /P1-WORKFLOW.md
+badass.pdf
+share/*
+!share/README.md

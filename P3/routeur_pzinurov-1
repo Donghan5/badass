@@ -1,62 +1,60 @@
-#!/bin/sh
-# P3 / routeur_pzinurov-1 - SPINE + BGP ROUTE REFLECTOR   image: badass/router
+# routeur_pzinurov-1  -  spine and BGP route reflector of part 3
 #
-#                       routeur_pzinurov-1 (RR, lo 1.1.1.1)
-#                  eth0 /          | eth1        \ eth2
-#          10.1.1.0/30 /    10.1.1.4/30           \ 10.1.1.8/30
-#     routeur_pzinurov-2    routeur_pzinurov-3    routeur_pzinurov-4   (VTEPs)
+#                        routeur_pzinurov-1   lo 1.1.1.1
+#                 eth0 /      | eth1      \ eth2
+#       10.1.1.0/30   /   10.1.1.4/30      \  10.1.1.8/30
+#           routeur_pzinurov-2   routeur_pzinurov-3   routeur_pzinurov-4        (the leaves)
 #
-# Underlay: OSPF area 0 makes every /32 loopback reachable; BGP sessions and
-# VXLAN tunnels run between loopbacks.  The RR routes the tunnels (ip
-# forwarding) but has no VXLAN or bridge itself.
-# Overlay: iBGP AS 1, EVPN family.  iBGP never re-advertises a route learned
-# from one iBGP peer to another, so without a reflector the leaves would need
-# a full mesh; as route-reflector-client each leaf keeps one session to the RR.
+# Two layers:
+#   underlay  OSPF area 0 makes every loopback (1.1.1.1 - 1.1.1.4) reachable
+#   overlay   BGP AS 1. Each leaf has ONE session, to this router, which
+#             "reflects" what it learns from a leaf to the other leaves.
+#             (Plain iBGP never passes a route from one iBGP peer to another;
+#             a route reflector is allowed to - so no full mesh is needed.)
+#
+# This router has no VXLAN and no host: it routes the tunnels between the
+# leaves and relays their EVPN routes. It never sees a host's frame unwrapped.
+
 set -e
 
-cat > /etc/frr/frr.conf <<'FRR'
-frr defaults traditional
-hostname routeur_pzinurov-1
-service integrated-vtysh-config
+ip addr add 1.1.1.1/32 dev lo
+ip addr add 10.1.1.1/30 dev eth0
+ip addr add 10.1.1.5/30 dev eth1
+ip addr add 10.1.1.9/30 dev eth2
+ip link set eth0 up
+ip link set eth1 up
+ip link set eth2 up
+
+# routing setup - FRR. ip forwarding: this router carries the leaves' traffic.
+# "bgp listen range": leaves are accepted dynamically from 1.1.1.0/24,
+# so adding a leaf needs no change here.
+# point-to-point on the links between routers: two routers per link need no
+# designated router, so OSPF skips its 40 s election and comes up at once.
+vtysh <<'VTY'
+configure terminal
 ip forwarding
-!
-interface lo
- ip address 1.1.1.1/32
-exit
 interface eth0
- ip address 10.1.1.1/30
  ip ospf network point-to-point
 exit
 interface eth1
- ip address 10.1.1.5/30
  ip ospf network point-to-point
 exit
 interface eth2
- ip address 10.1.1.9/30
  ip ospf network point-to-point
 exit
-!
 router ospf
- ospf router-id 1.1.1.1
  network 1.1.1.1/32 area 0
  network 10.1.1.0/24 area 0
 exit
-!
 router bgp 1
- bgp router-id 1.1.1.1
- no bgp default ipv4-unicast
- ! one peer-group: the same session settings for the three leaves
- neighbor LEAFS peer-group
- neighbor LEAFS remote-as 1
- neighbor LEAFS update-source lo
- neighbor 1.1.1.2 peer-group LEAFS
- neighbor 1.1.1.3 peer-group LEAFS
- neighbor 1.1.1.4 peer-group LEAFS
+ neighbor LEAVES peer-group
+ neighbor LEAVES remote-as 1
+ bgp listen range 1.1.1.0/24 peer-group LEAVES
  address-family l2vpn evpn
-  neighbor LEAFS activate
-  neighbor LEAFS route-reflector-client
+  neighbor LEAVES activate
+  neighbor LEAVES route-reflector-client
  exit-address-family
 exit
-FRR
-
-frr-start
+end
+write memory
+VTY

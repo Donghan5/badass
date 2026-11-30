@@ -1,10 +1,10 @@
-#!/bin/sh
-# P3 / host_pzinurov-2 - end device                     image: badass/host
+# host_pzinurov-2  -  end device of part 3, plugged into routeur_pzinurov-3
 #
-# eth0 is plugged into routeur_pzinurov-3's br0.  For the host 20.1.1.0/24 is a
-# plain Ethernet segment; its MAC reaches the other VTEPs as an EVPN type 2.
-# Evaluation: first start the host WITHOUT this file to see the MAC-only
-# type 2 route, then apply it to add the address.
+#     routeur_pzinurov-3 ---- eth0 host_pzinurov-2
+#
+# Just a flat network, 20.1.1.0/24, shared with the two other hosts through
+# the VXLAN. Its MAC address is what routeur_pzinurov-3 advertises in BGP (type 2).
+
 set -e
 
 ip addr add 20.1.1.2/24 dev eth0

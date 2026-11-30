@@ -1,25 +1,27 @@
-#!/bin/sh
-# P2 / routeur_pzinurov-1 - VTEP 1, STATIC VXLAN        image: badass/router
+# routeur_pzinurov-1  -  VXLAN endpoint (VTEP) of part 2, STATIC mode
 #
-#   eth0  underlay 10.1.1.1/24, towards Switch_pzinurov (the routable transport)
-#   eth1  access port, towards host_pzinurov-1
-#   br0   one L2 segment made of eth1 + vxlan10: hosts see a plain Ethernet
+#   host_pzinurov-1 --eth1-- routeur_pzinurov-1 --eth0-- Switch_pzinurov --eth0-- routeur_pzinurov-2
 #
-# vxlan10 carries that segment inside UDP/4789 with VNI 10.  STATIC mode:
-# "remote 10.1.1.2" names the single peer by hand, so every broadcast /
-# unknown-unicast frame is sent to it; with N VTEPs each needs N-1 peers.
-# Apply on a freshly started node.
+# eth0     underlay: the real network that carries the tunnel, 10.1.1.0/24
+# vxlan10  the tunnel, VXLAN id (VNI) 10, UDP port 4789
+# br0      a bridge that joins the host's port and the tunnel into one
+#          ethernet segment - this is what makes both hosts "neighbours"
+#
+# Static: the other end of the tunnel is written by hand ("remote").
+
 set -e
 
+# underlay address
 ip addr add 10.1.1.1/24 dev eth0
 ip link set eth0 up
 
-ip link add br0 type bridge
-ip link set br0 up
-
+# the tunnel, pointed at the other router
 ip link add vxlan10 type vxlan id 10 dev eth0 local 10.1.1.1 remote 10.1.1.2 dstport 4789
-ip link set vxlan10 master br0
 ip link set vxlan10 up
 
+# the bridge, with the tunnel and the host's port in it
+ip link add br0 type bridge
+ip link set br0 up
+ip link set vxlan10 master br0
 ip link set eth1 master br0
 ip link set eth1 up

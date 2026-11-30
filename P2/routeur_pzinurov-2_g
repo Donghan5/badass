@@ -1,26 +1,27 @@
-#!/bin/sh
-# P2 / routeur_pzinurov-2 - VTEP 2, MULTICAST VXLAN     image: badass/router
+# routeur_pzinurov-2  -  VXLAN endpoint (VTEP) of part 2, MULTICAST mode
 #
-#   eth0  underlay 10.1.1.2/24, towards Switch_pzinurov
-#   eth1  access port, towards host_pzinurov-2
-#   br0   one L2 segment made of eth1 + vxlan10
+# Same as routeur_pzinurov-2_s, except for one word on the tunnel line:
 #
-# Same VTEP as routeur_pzinurov-2_s, but "group 239.1.1.1" replaces
-# "remote": the VTEP joins that multicast group (IGMP) and sends broadcast /
-# unknown-unicast frames to it once; every VTEP in the group receives them,
-# so no peer is configured by hand.  MACs are still learned from traffic.
-# Apply on a freshly started node.
+#     static:     remote 10.1.1.1     the peer is written by hand
+#     multicast:  group 239.1.1.1      every router that joins this IP
+#                                      multicast group receives the tunnel's
+#                                      broadcast traffic - no peer list at all
+#
+# That is what makes it "dynamic": a third router would just join the group.
+
 set -e
 
+# underlay address
 ip addr add 10.1.1.2/24 dev eth0
 ip link set eth0 up
 
-ip link add br0 type bridge
-ip link set br0 up
-
+# the tunnel, joined to multicast group 239.1.1.1 instead of a fixed peer
 ip link add vxlan10 type vxlan id 10 dev eth0 group 239.1.1.1 dstport 4789
-ip link set vxlan10 master br0
 ip link set vxlan10 up
 
+# the bridge, with the tunnel and the host's port in it
+ip link add br0 type bridge
+ip link set br0 up
+ip link set vxlan10 master br0
 ip link set eth1 master br0
 ip link set eth1 up

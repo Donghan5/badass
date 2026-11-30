@@ -1,41 +1,23 @@
-#!/bin/sh
-# ===========================================================================
-#  P1 / routeur_pzinurov        image: badass/router  (alpine + FRRouting)
-# ---------------------------------------------------------------------------
-#  The subject requires this image to carry, *active and configured*:
-#     - a packet routing manager (zebra or quagga)  -> zebra
-#     - BGPD                                        -> bgpd
-#     - OSPFD                                       -> ospfd
-#     - an IS-IS routing engine                     -> isisd
-#     - busybox or equivalent                       -> alpine/busybox
+# routeur_pzinurov  -  the router of part 1
 #
-#  Part 1 starts the daemons and gives each routing engine a minimal
-#  configuration. No interface address is assigned ("No IP address should be
-#  configured by default"): a router-id is only a protocol identifier.
-#
-#  Apply: paste this file into the node's GNS3 console (see README).
-# ===========================================================================
+# The subject wants bgpd, ospfd and the IS-IS engine "active and configured".
+# The image starts them; this file gives each one a minimal configuration:
+# an instance with a router-id (IS-IS: its NET), and nothing else - no
+# interface, no address, no neighbour. "No IP address should be configured
+# by default" still holds: a router-id only names the router inside a protocol.
 set -e
 
-cat > /etc/frr/frr.conf <<'FRR'
-frr defaults traditional
-hostname routeur_pzinurov
-service integrated-vtysh-config
-!
-! "The service BGPD active and configured"
+vtysh <<'VTY'
+configure terminal
 router bgp 65001
  bgp router-id 1.1.1.254
 exit
-!
-! "The service OSPFD active and configured"
 router ospf
  ospf router-id 1.1.1.254
 exit
-!
-! "An IS-IS routing engine service"   (NET: area 49.0001, system-id 0254)
-router isis BADASS
+router isis 1
  net 49.0001.0000.0000.0254.00
 exit
-FRR
-
-frr-start
+end
+write memory
+VTY

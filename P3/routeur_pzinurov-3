@@ -1,48 +1,48 @@
-#!/bin/sh
-# P3 / routeur_pzinurov-3 - LEAF / VTEP                   image: badass/router
+# routeur_pzinurov-3  -  leaf / VXLAN endpoint (VTEP) of part 3
 #
-#   eth1  underlay 10.1.1.6/30 to routeur_pzinurov-1 (RR)
-#   eth0  access port to host_pzinurov-2
-#   lo    1.1.1.3/32: router-id, BGP update-source and VXLAN source
+#   routeur_pzinurov-1 (RR) ---- eth1 routeur_pzinurov-3 eth0 ---- host_pzinurov-2
+#                10.1.1.4/30    lo 1.1.1.3
 #
-# br0 joins eth0 and vxlan10 (VNI 10) into the tenant segment.  "nolearning":
-# unlike part 2, remote MACs are not learned from flooded traffic but from BGP
-# EVPN.  "advertise-all-vni" exports VNI 10 as a type 3 route (who floods
-# for this VNI) and every MAC learned on br0 as a type 2 route.
+# Data plane, as in part 2: vxlan10 + br0. Two differences:
+#   local 1.1.1.3   the tunnel starts from the loopback, which OSPF makes
+#                   reachable from every other leaf
+#   nolearning      remote MACs are no longer learned by flooding traffic
+#                   through the tunnel - BGP EVPN tells this router instead
+#
+# Control plane, BGP EVPN, one session to the route reflector 1.1.1.1:
+#   route type 3  "I am a VTEP for VNI 10" - sent as soon as vxlan10 exists,
+#                 it tells the others where to send broadcast traffic
+#   route type 2  "MAC xx:xx is behind me" - sent when a host talks on br0
+
 set -e
 
+ip addr add 1.1.1.3/32 dev lo
+ip addr add 10.1.1.6/30 dev eth1
+ip link set eth1 up
+
+# the tunnel and the bridge
+ip link add vxlan10 type vxlan id 10 local 1.1.1.3 dstport 4789 nolearning
+ip link set vxlan10 up
 ip link add br0 type bridge
 ip link set br0 up
-
-ip link add vxlan10 type vxlan id 10 local 1.1.1.3 dstport 4789 nolearning
 ip link set vxlan10 master br0
-ip link set vxlan10 up
-
 ip link set eth0 master br0
 ip link set eth0 up
 
-cat > /etc/frr/frr.conf <<'FRR'
-frr defaults traditional
-hostname routeur_pzinurov-3
-service integrated-vtysh-config
-!
-interface lo
- ip address 1.1.1.3/32
-exit
+# routing setup - FRR. advertise-all-vni: announce every VNI found on this
+# router (vxlan10 -> VNI 10) and the MACs learned behind it.
+# point-to-point on the links between routers: two routers per link need no
+# designated router, so OSPF skips its 40 s election and comes up at once.
+vtysh <<'VTY'
+configure terminal
 interface eth1
- ip address 10.1.1.6/30
  ip ospf network point-to-point
 exit
-!
 router ospf
- ospf router-id 1.1.1.3
  network 1.1.1.3/32 area 0
  network 10.1.1.4/30 area 0
 exit
-!
 router bgp 1
- bgp router-id 1.1.1.3
- no bgp default ipv4-unicast
  neighbor 1.1.1.1 remote-as 1
  neighbor 1.1.1.1 update-source lo
  address-family l2vpn evpn
@@ -50,6 +50,6 @@ router bgp 1
   advertise-all-vni
  exit-address-family
 exit
-FRR
-
-frr-start
+end
+write memory
+VTY
