@@ -25,7 +25,8 @@ the VM's window; it shuts down cleanly. After `make destroy`, the next
 Each node carries a copy of its own file from `P1/`, `P2/` or `P3/` and runs it when
 it starts — the very file you would paste by hand. The projects are built
 from those files once, when the VM is made; after that `make up` opens them
-as they are (it only builds one that is missing). After you edit a node
+as they are: it builds only a project that is missing, and leaves the
+others untouched. After you edit a node
 file, quit GNS3 (*File → Quit*) and run `make rebuild` to see the edit. A
 rebuild keeps the old projects until the new ones are all built: if it
 fails, the old ones are put back.
@@ -93,7 +94,7 @@ failure. Packet captures and the step-by-step EVPN demo stay manual.
 | `Vagrantfile`, `provision.sh` | the VM: Ubuntu, XFCE, Docker, GNS3 — `vagrant destroy` deletes it, the next `make` builds it again |
 | `P1/host/`, `P1/router/` | the two Dockerfiles |
 | `P2/`, `P3/` | one file per node, named after it, and a README with the manual steps |
-| `scripts/gns3-open.sh` | opens GNS3, building the projects if one is missing — what `make up` runs (`--rebuild`: `make rebuild`) |
+| `scripts/gns3-open.sh` | opens GNS3, building only the missing projects — what `make up` runs (`--rebuild`: `make rebuild`) |
 | `scripts/ready.py` | builds the fully made projects from the node files |
 | `scripts/check.sh` | the checks — what `make test` runs |
 | `share/` | `/share` in the VM: a drop box for exports, captures, screenshots |

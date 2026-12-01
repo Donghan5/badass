@@ -5,8 +5,8 @@
 # project and its nodes start and configure themselves. Other parts:
 # File > Open project.
 #
-#   gns3-open.sh            open the existing projects; build P1, P2,
-#                           P2-multicast and P3 only if one of them is missing
+#   gns3-open.sh            open the existing projects; of P1, P2,
+#                           P2-multicast and P3, build only the missing ones
 #   gns3-open.sh --rebuild  rebuild all four from the node files first
 #                           ("make rebuild" - after editing a node file)
 
@@ -33,7 +33,7 @@ docker ps -aq --filter name=GNS3. | xargs -r docker rm -f >/dev/null
 if [ -n "$rebuild" ]; then
     python3 /badass/scripts/ready.py || exit 1               # fresh from the node files
 else
-    python3 /badass/scripts/ready.py --if-missing || exit 1  # only if one is missing
+    python3 /badass/scripts/ready.py --if-missing || exit 1  # only the missing ones
 fi
 
 # right after boot the desktop takes a few seconds to log in

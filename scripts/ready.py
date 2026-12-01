@@ -13,16 +13,16 @@ configures itself from the very same file you would paste into its console.
 
 Run bare, it rebuilds these four projects and touches nothing else ("make
 rebuild", and the VM's first provisioning). With --if-missing it builds only
-when one of the four is missing - what "make up" runs, so an ordinary start
-opens the existing projects instead of rebuilding them. The old projects are
-kept aside until the new ones are all built, and put back if the build fails.
+the ones that are missing and leaves the others as they are - what "make up"
+runs. A project that is rebuilt is kept aside until all the new ones are
+built, and put back if the build fails.
 """
 import base64, configparser, json, os, shutil, subprocess, sys, time, urllib.request
 
 PROFILE_DIR = os.path.expanduser("~/.config/GNS3/2.2/profiles/ready")
 PROJECTS = os.path.expanduser("~/GNS3/ready")
 PREVIOUS = os.path.expanduser("~/GNS3/ready.previous")   # old projects, kept until the new ones are built
-SET_ASIDE = ".set-aside"           # in PREVIOUS: all old ones moved, new ones being built
+SET_ASIDE = ".set-aside"           # in PREVIOUS, once all are moved: what is being built
 DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")  # old projects, being deleted
 PORT = 3099                       # a private server, just for building
 AUTH = {}                         # set in main() if the profile's server wants a login
@@ -158,21 +158,34 @@ def remove(path):
 def restore_previous():
     """Undo a build that did not finish: PREVIOUS exists only while one runs.
 
-    Once the old projects are all set aside (SET_ASIDE written), every one of
-    the four in PROJECTS is new and maybe half made: drop it, and put the old
-    one back if there was one (the first build has none). Cut short before
-    that, nothing new exists yet: only put back what was moved."""
+    Safe to run again if it is itself cut short: each step looks at where the
+    files are now, and never deletes a project it has already put back."""
     if not os.path.isdir(PREVIOUS):
         return
-    building = os.path.exists(os.path.join(PREVIOUS, SET_ASIDE))
-    for name in TOPOLOGIES:
-        old = os.path.join(PREVIOUS, name)
-        if building or os.path.exists(old):
-            remove(os.path.join(PROJECTS, name))
-        if os.path.exists(old):
-            os.rename(old, os.path.join(PROJECTS, name))
-    if building:
-        os.remove(os.path.join(PREVIOUS, SET_ASIDE))
+    marker = os.path.join(PREVIOUS, SET_ASIDE)
+    if os.path.exists(marker):
+        # All old ones were set aside, so what is in PROJECTS under a name
+        # being built is new and maybe half made.
+        with open(marker) as f:
+            state = json.load(f)
+        for name in state["build"]:
+            old = os.path.join(PREVIOUS, name)
+            if name in state["had_old"]:
+                if not os.path.exists(old):
+                    continue                        # already put back
+                remove(os.path.join(PROJECTS, name))
+                os.rename(old, os.path.join(PROJECTS, name))
+            else:
+                remove(os.path.join(PROJECTS, name))    # no old one: drop the new one
+        os.remove(marker)
+    else:
+        # Cut short while setting aside: nothing new exists yet.
+        for name in TOPOLOGIES:
+            old = os.path.join(PREVIOUS, name)
+            if os.path.exists(old):
+                os.rename(old, os.path.join(PROJECTS, name))
+        if os.path.exists(marker + ".tmp"):
+            os.remove(marker + ".tmp")
     os.rmdir(PREVIOUS)
 
 
@@ -192,7 +205,8 @@ def main():
     restore_previous()
     if os.path.exists(DISCARDED):
         remove(DISCARDED)
-    if "--if-missing" in sys.argv[1:] and not missing():
+    names = missing() if "--if-missing" in sys.argv[1:] else list(TOPOLOGIES)
+    if not names:
         return                                      # all four there: nothing to do
 
     cfg = configparser.ConfigParser()
@@ -202,39 +216,47 @@ def main():
         AUTH = {"Authorization": "Basic " + base64.b64encode(
             ("%s:%s" % (srv["user"], srv["password"])).encode()).decode()}
 
-    # Move the old versions OUT of the projects folder before starting the
-    # server: GNS3 registers every project it finds there when it starts, and
-    # refuses to create a new one with the name of a project it still knows.
-    # They are only set aside (a rename: instant, works on root-owned files
-    # too) and deleted once all four new ones are built; if the build fails
-    # they are put back, so a failed rebuild never leaves a project missing.
+    # Move the old versions of the projects to build OUT of the projects
+    # folder before starting the server: GNS3 registers every project it finds
+    # there when it starts, and refuses to create a new one with the name of a
+    # project it still knows. They are only set aside (a rename: instant,
+    # works on root-owned files too) and deleted once all the new ones are
+    # built; if the build fails they are put back. The other projects stay.
     os.makedirs(PROJECTS, exist_ok=True)
     os.makedirs(PREVIOUS)
-    for name in TOPOLOGIES:
+    had_old = []
+    for name in names:
         if os.path.exists(os.path.join(PROJECTS, name)):
             os.rename(os.path.join(PROJECTS, name), os.path.join(PREVIOUS, name))
-    open(os.path.join(PREVIOUS, SET_ASIDE), "w").close()
+            had_old.append(name)
+    # what restore_previous needs to know; written whole or not at all
+    marker = os.path.join(PREVIOUS, SET_ASIDE)
+    with open(marker + ".tmp", "w") as f:
+        json.dump({"build": names, "had_old": had_old}, f)
+    os.replace(marker + ".tmp", marker)
 
-    server = subprocess.Popen(["gns3server", "--local", "--profile", "ready", "--port", str(PORT)],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    server = None
     try:
+        server = subprocess.Popen(["gns3server", "--local", "--profile", "ready", "--port", str(PORT)],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(60):
             try:
                 api("GET", "/version"); break
             except OSError:
                 time.sleep(0.5)
         print("fully made projects in %s:" % PROJECTS)
-        for name, spec in TOPOLOGIES.items():
-            build(name, **spec)
+        for name in names:
+            build(name, **TOPOLOGIES[name])
     except BaseException:
-        server.terminate()
-        server.wait()
+        if server:
+            server.terminate()
+            server.wait()
         restore_previous()
         print("build failed - the previous projects are back in place", file=sys.stderr)
         raise
     server.terminate()
     server.wait()
-    # all four built: the old ones can go. Renamed first, so that a delete cut
+    # all built: the old ones can go. Renamed first, so that a delete cut
     # short is never mistaken for a build cut short (restore_previous).
     os.rename(PREVIOUS, DISCARDED)
     remove(DISCARDED)
