@@ -10,6 +10,7 @@ Run these in this folder, on your machine:
 | | |
 |---|---|
 | `make up` | starts the VM and opens GNS3 on P3, already made: its nodes start and configure themselves |
+| `make rebuild` | rebuilds P1, P2, P2-multicast and P3 from the node files, then opens GNS3 — after you edit a node file |
 | `make destroy` | shuts the VM down cleanly, then deletes it |
 | `make test` | checks the part open in GNS3 — see *Checking a part* |
 
@@ -22,9 +23,12 @@ the VM's window; it shuts down cleanly. After `make destroy`, the next
 `share/`; what was only inside the VM is gone.
 
 Each node carries a copy of its own file from `P1/`, `P2/` or `P3/` and runs it when
-it starts — the very file you would paste by hand — and every `make up`
-rebuilds P1, P2, P2-multicast and P3 from those files, so an edit shows up
-there too.
+it starts — the very file you would paste by hand. The projects are built
+from those files once, when the VM is made; after that `make up` opens them
+as they are (it only builds one that is missing). After you edit a node
+file, quit GNS3 (*File → Quit*) and run `make rebuild` to see the edit. A
+rebuild keeps the old projects until the new ones are all built: if it
+fails, the old ones are put back.
 
 ## How the three parts fit together
 
@@ -51,7 +55,7 @@ P3  the same VXLAN, driven by BGP EVPN   ◄┘   same VNI 10, vxlan10, br0
 
 1. **Open a new project**: in GNS3, *File → New blank project*, named e.g.
    `my-P2`. Not `P1`, `P2` or `P3`: those are the made ones, rebuilt — and
-   your changes in them lost — at every `make up`.
+   your changes in them lost — at every `make rebuild`.
 2. **Build the topology** — `P1/README.md` covers the GNS3 basics,
    `P2/` and `P3/README.md` list the nodes and every link.
 3. **Start it**: ▶ *Start/Resume all nodes*.
@@ -89,7 +93,7 @@ failure. Packet captures and the step-by-step EVPN demo stay manual.
 | `Vagrantfile`, `provision.sh` | the VM: Ubuntu, XFCE, Docker, GNS3 — `vagrant destroy` deletes it, the next `make` builds it again |
 | `P1/host/`, `P1/router/` | the two Dockerfiles |
 | `P2/`, `P3/` | one file per node, named after it, and a README with the manual steps |
-| `scripts/gns3-open.sh` | rebuilds the projects and opens GNS3 — what `make up` runs |
+| `scripts/gns3-open.sh` | opens GNS3, building the projects if one is missing — what `make up` runs (`--rebuild`: `make rebuild`) |
 | `scripts/ready.py` | builds the fully made projects from the node files |
 | `scripts/check.sh` | the checks — what `make test` runs |
 | `share/` | `/share` in the VM: a drop box for exports, captures, screenshots |

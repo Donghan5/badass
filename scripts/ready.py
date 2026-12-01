@@ -11,14 +11,21 @@ a node that has a file in P2/ or P3/ gets a copy of it in its project, under
 nodes (the projects are set to start them automatically) and each one
 configures itself from the very same file you would paste into its console.
 
-"make up" runs this first, so the projects always match the files. It
-rebuilds these four projects and touches nothing else.
+Run bare, it rebuilds these four projects and touches nothing else ("make
+rebuild", and the VM's first provisioning). With --if-missing it builds only
+when one of the four is missing - what "make up" runs, so an ordinary start
+opens the existing projects instead of rebuilding them. The old projects are
+kept aside until the new ones are all built, and put back if the build fails.
 """
 import base64, configparser, json, os, shutil, subprocess, sys, time, urllib.request
 
 PROFILE_DIR = os.path.expanduser("~/.config/GNS3/2.2/profiles/ready")
 PROJECTS = os.path.expanduser("~/GNS3/ready")
+PREVIOUS = os.path.expanduser("~/GNS3/ready.previous")   # old projects, kept until the new ones are built
+SET_ASIDE = ".set-aside"           # in PREVIOUS: all old ones moved, new ones being built
+DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")  # old projects, being deleted
 PORT = 3099                       # a private server, just for building
+AUTH = {}                         # set in main() if the profile's server wants a login
 HOST = "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd"     # template "badass host"
 ROUTER = "9c0edc46-ff18-57bb-93bf-6400ceb85c67"   # template "badass router"
 SWITCH = "Ethernet switch"
@@ -137,40 +144,101 @@ def build(name, files, nodes, links, drawings, zoom, suffix=""):
     print("  %-13s %d nodes, %d links, %d self-configuring" % (name, len(nodes), len(links), len(configs)))
 
 
-if subprocess.run(["pgrep", "-f", "gns3.* --profile ready"], capture_output=True).returncode == 0:
-    sys.exit("GNS3 (fully made) is open - quit it first, then run this again")
-
-cfg = configparser.ConfigParser()
-cfg.read(os.path.join(PROFILE_DIR, "gns3_server.conf"))
-srv = cfg["Server"] if "Server" in cfg else {}
-AUTH = {}
-if srv.get("auth", "false").lower() == "true":
-    AUTH = {"Authorization": "Basic " + base64.b64encode(
-        ("%s:%s" % (srv["user"], srv["password"])).encode()).decode()}
-
-# Remove the old versions BEFORE starting the server: GNS3 registers every
-# project it finds in its folder when it starts, and refuses to create a new
-# one with the name of a project it still knows.
-for name in TOPOLOGIES:
-    shutil.rmtree(os.path.join(PROJECTS, name), ignore_errors=True)
-    if os.path.exists(os.path.join(PROJECTS, name)):
+def remove(path):
+    """Delete a project folder, even one holding files owned by root."""
+    shutil.rmtree(path, ignore_errors=True)
+    if os.path.exists(path):
         # A project that was open when the VM went down keeps files owned by
         # root (written by its nodes). Remove them the way they were made.
-        subprocess.run(["docker", "run", "--rm", "-v", PROJECTS + ":/p", "badass/host",
-                        "rm", "-rf", "/p/" + name], check=True)
+        parent, base = os.path.split(path)
+        subprocess.run(["docker", "run", "--rm", "-v", parent + ":/p", "badass/host",
+                        "rm", "-rf", "/p/" + base], check=True)
 
-server = subprocess.Popen(["gns3server", "--local", "--profile", "ready", "--port", str(PORT)],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-try:
-    for _ in range(60):
-        try:
-            api("GET", "/version"); break
-        except OSError:
-            time.sleep(0.5)
+
+def restore_previous():
+    """Undo a build that did not finish: PREVIOUS exists only while one runs.
+
+    Once the old projects are all set aside (SET_ASIDE written), every one of
+    the four in PROJECTS is new and maybe half made: drop it, and put the old
+    one back if there was one (the first build has none). Cut short before
+    that, nothing new exists yet: only put back what was moved."""
+    if not os.path.isdir(PREVIOUS):
+        return
+    building = os.path.exists(os.path.join(PREVIOUS, SET_ASIDE))
+    for name in TOPOLOGIES:
+        old = os.path.join(PREVIOUS, name)
+        if building or os.path.exists(old):
+            remove(os.path.join(PROJECTS, name))
+        if os.path.exists(old):
+            os.rename(old, os.path.join(PROJECTS, name))
+    if building:
+        os.remove(os.path.join(PREVIOUS, SET_ASIDE))
+    os.rmdir(PREVIOUS)
+
+
+def missing():
+    return [name for name in TOPOLOGIES
+            if not os.path.isfile(os.path.join(PROJECTS, name, name + ".gns3"))]
+
+
+def main():
+    global AUTH
+    if subprocess.run(["pgrep", "-f", "gns3.* --profile ready"], capture_output=True).returncode == 0:
+        sys.exit("GNS3 (fully made) is open - quit it first, then run this again")
+
+    # A build cut short (VM switched off) leaves the old projects set aside:
+    # bring them back before anything else. Old ones already given up after a
+    # finished build are just deleted.
+    restore_previous()
+    if os.path.exists(DISCARDED):
+        remove(DISCARDED)
+    if "--if-missing" in sys.argv[1:] and not missing():
+        return                                      # all four there: nothing to do
+
+    cfg = configparser.ConfigParser()
+    cfg.read(os.path.join(PROFILE_DIR, "gns3_server.conf"))
+    srv = cfg["Server"] if "Server" in cfg else {}
+    if srv.get("auth", "false").lower() == "true":
+        AUTH = {"Authorization": "Basic " + base64.b64encode(
+            ("%s:%s" % (srv["user"], srv["password"])).encode()).decode()}
+
+    # Move the old versions OUT of the projects folder before starting the
+    # server: GNS3 registers every project it finds there when it starts, and
+    # refuses to create a new one with the name of a project it still knows.
+    # They are only set aside (a rename: instant, works on root-owned files
+    # too) and deleted once all four new ones are built; if the build fails
+    # they are put back, so a failed rebuild never leaves a project missing.
     os.makedirs(PROJECTS, exist_ok=True)
-    print("fully made projects in %s:" % PROJECTS)
-    for name, spec in TOPOLOGIES.items():
-        build(name, **spec)
-finally:
+    os.makedirs(PREVIOUS)
+    for name in TOPOLOGIES:
+        if os.path.exists(os.path.join(PROJECTS, name)):
+            os.rename(os.path.join(PROJECTS, name), os.path.join(PREVIOUS, name))
+    open(os.path.join(PREVIOUS, SET_ASIDE), "w").close()
+
+    server = subprocess.Popen(["gns3server", "--local", "--profile", "ready", "--port", str(PORT)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(60):
+            try:
+                api("GET", "/version"); break
+            except OSError:
+                time.sleep(0.5)
+        print("fully made projects in %s:" % PROJECTS)
+        for name, spec in TOPOLOGIES.items():
+            build(name, **spec)
+    except BaseException:
+        server.terminate()
+        server.wait()
+        restore_previous()
+        print("build failed - the previous projects are back in place", file=sys.stderr)
+        raise
     server.terminate()
     server.wait()
+    # all four built: the old ones can go. Renamed first, so that a delete cut
+    # short is never mistaken for a build cut short (restore_previous).
+    os.rename(PREVIOUS, DISCARDED)
+    remove(DISCARDED)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,14 +1,26 @@
 #!/bin/sh
 # Open GNS3 in the VM's window - what "make up" runs.
 #
-# P1, P2, P2-multicast and P3 are rebuilt fresh from the node files, then GNS3
-# opens straight on P3, the finished lab (no project dialog). Open a project
-# and its nodes start and configure themselves. Other parts: File > Open project.
+# GNS3 opens straight on P3, the finished lab (no project dialog). Open a
+# project and its nodes start and configure themselves. Other parts:
+# File > Open project.
+#
+#   gns3-open.sh            open the existing projects; build P1, P2,
+#                           P2-multicast and P3 only if one of them is missing
+#   gns3-open.sh --rebuild  rebuild all four from the node files first
+#                           ("make rebuild" - after editing a node file)
 
 profile="--profile ready" dir=$HOME/GNS3/ready port=3081
 project=$dir/P3/P3.gns3
 
+rebuild=
+[ "$1" = --rebuild ] && rebuild=1
+
 if ps -eo args= | grep -q '[g]ns3-gui/bin/python /usr/bin/gns3'; then
+    if [ -n "$rebuild" ]; then
+        echo "GNS3 is open in the VM's window: quit it (File > Quit), then run this again."
+        exit 1
+    fi
     echo "GNS3 is already open in the VM's window."
     exit 0
 fi
@@ -18,7 +30,11 @@ fi
 # and would make that project fail to open: "409 Conflict ... already in use".
 docker ps -aq --filter name=GNS3. | xargs -r docker rm -f >/dev/null
 
-python3 /badass/scripts/ready.py >/dev/null || exit 1    # fresh from the node files
+if [ -n "$rebuild" ]; then
+    python3 /badass/scripts/ready.py || exit 1               # fresh from the node files
+else
+    python3 /badass/scripts/ready.py --if-missing || exit 1  # only if one is missing
+fi
 
 # right after boot the desktop takes a few seconds to log in
 i=0

@@ -253,7 +253,7 @@ systemctl enable gns3-cleanup.service
 
 echo "==> 9. the ready version: P1, P2, P2-multicast and P3, pre-built"
 sudo -u vagrant -H python3 /badass/scripts/ready.py \
-    || echo "    not built now - make up builds it anyway"
+    || echo "    not built now - make up builds the missing ones"
 
 # On the first build the desktop was installed after boot, so nothing has
 # started it yet; later boots start it by themselves.
