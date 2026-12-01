@@ -112,9 +112,37 @@ gns3_profile() {    # gns3_profile <settings dir> <projects dir> <server port>
     "version": "2.2.55"
 }
 JSON
-    [ -f "$dir/gns3_server.conf" ] || printf '%s\n' "[Server]" "host = 127.0.0.1" \
-        "port = $port" "images_path = $HOME_DIR/GNS3/images" "projects_path = $projects" \
-        "ubridge_path = /usr/bin/ubridge" "report_errors = False" > "$dir/gns3_server.conf"
+    # Write the full server profile on first boot. The partial profile left
+    # GNS3 waiting for the local server in a fresh VM.
+    if [ ! -f "$dir/gns3_server.conf" ]; then
+        (
+            umask 077
+            cat > "$dir/gns3_server.conf" <<CONF
+[Server]
+host = 127.0.0.1
+port = $port
+images_path = $HOME_DIR/GNS3/images
+projects_path = $projects
+ubridge_path = /usr/bin/ubridge
+report_errors = False
+path = /usr/bin/gns3server
+appliances_path = $HOME_DIR/GNS3/appliances
+additional_images_paths =
+symbols_path = $HOME_DIR/GNS3/symbols
+configs_path = $HOME_DIR/GNS3/configs
+auto_start = True
+allow_console_from_anywhere = False
+auth = True
+user = admin
+password = $(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)
+protocol = http
+console_start_port_range = 5000
+console_end_port_range = 10000
+udp_start_port_range = 10000
+udp_end_port_range = 20000
+CONF
+        )
+    fi
     [ -f "$dir/gns3_controller.conf" ] || cat > "$dir/gns3_controller.conf" <<'JSON'
 {
     "templates": [
