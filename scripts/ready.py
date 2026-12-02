@@ -17,13 +17,14 @@ the ones that are missing and leaves the others as they are - what "make up"
 runs. A project that is rebuilt is kept aside until all the new ones are
 built, and put back if the build fails.
 """
-import base64, configparser, json, os, shutil, subprocess, sys, time, urllib.request
+import base64, configparser, fcntl, json, os, shutil, subprocess, sys, time, urllib.request
 
 PROFILE_DIR = os.path.expanduser("~/.config/GNS3/2.2/profiles/ready")
 PROJECTS = os.path.expanduser("~/GNS3/ready")
 PREVIOUS = os.path.expanduser("~/GNS3/ready.previous")   # old projects, kept until the new ones are built
 SET_ASIDE = ".set-aside"           # in PREVIOUS, once all are moved: what is being built
 DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")  # old projects, being deleted
+LOCK = os.path.expanduser("~/GNS3/ready.lock")   # held by the one run allowed at a time
 PORT = 3099                       # a private server, just for building
 AUTH = {}                         # set in main() if the profile's server wants a login
 HOST = "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd"     # template "badass host"
@@ -167,10 +168,19 @@ def restore_previous():
         # All old ones were set aside, so what is in PROJECTS under a name
         # being built is new and maybe half made.
         with open(marker) as f:
-            state = json.load(f)
-        for name in state["build"]:
+            text = f.read()
+        try:
+            state = json.loads(text)
+            build, had_old = state["build"], state["had_old"]
+        except (ValueError, TypeError, KeyError):
+            # An empty marker, from before it held JSON: that version always
+            # rebuilt all four. Which of them had an old version is not known,
+            # so take it that all did: a project with no old version in
+            # PREVIOUS is then kept as it is, never deleted.
+            build = had_old = list(TOPOLOGIES)
+        for name in build:
             old = os.path.join(PREVIOUS, name)
-            if name in state["had_old"]:
+            if name in had_old:
                 if not os.path.exists(old):
                     continue                        # already put back
                 remove(os.path.join(PROJECTS, name))
@@ -196,6 +206,16 @@ def missing():
 
 def main():
     global AUTH
+    # One run at a time: a second run would take the first one's set-aside
+    # projects for those of a run cut short and put them back mid-build. The
+    # lock goes with the process, so a run cut short never leaves it held.
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    lock = open(LOCK, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("another build of the fully made projects is running - wait for it, then run this again")
+
     if subprocess.run(["pgrep", "-f", "gns3.* --profile ready"], capture_output=True).returncode == 0:
         sys.exit("GNS3 (fully made) is open - quit it first, then run this again")
 
