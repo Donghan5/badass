@@ -11,3 +11,4 @@ badass.pdf
 share/*
 !share/README.md
 p1-interactive.html
+/docs/
