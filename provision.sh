@@ -22,9 +22,54 @@ APT="apt-get -y -qq -o Dpkg::Options::=--force-confold"
 HOME_DIR=/home/vagrant
 GNS3_CFG=$HOME_DIR/.config/GNS3/2.2
 
-apt-get update -qq
-$APT install --no-install-recommends ca-certificates curl gnupg lsb-release \
-    software-properties-common make unzip
+# a package server briefly down (Launchpad answering 503) must not fail the
+# build: apt tries each download up to 10 times
+echo 'Acquire::Retries "10";' > /etc/apt/apt.conf.d/80-badass-retries
+
+# When an index still fails after those retries, plain "apt-get update" only
+# prints "W: Failed to fetch ... 503" and exits 0, and the install after it
+# dies with "Unable to locate package". --error-on=any turns that warning into
+# a failure, and the whole update is tried again after a pause.
+apt_update() {
+    local try
+    for try in 1 2 3 4 5; do
+        apt-get update -qq --error-on=any && return 0
+        [ "$try" = 5 ] && break
+        echo "apt-get update failed (try $try of 5), retrying in $((try * 20))s..." >&2
+        sleep $((try * 20))
+    done
+    echo "apt-get update failed 5 times: the apt output above says which source;" \
+         "if it is a 503, run 'vagrant provision' again later" >&2
+    return 1
+}
+# refresh once, and only before something is installed: re-running provision
+# on a finished VM then never contacts the package servers, so an outage
+# cannot stop it
+APT_FRESH=0
+apt_ready() {
+    [ "$APT_FRESH" = 1 ] || apt_update
+    APT_FRESH=1
+}
+# installed PKG...: every package fully installed. "dpkg -s" also succeeds for
+# a package removed with its config files left, or half installed.
+installed() {
+    local pkg
+    for pkg in "$@"; do
+        [ "$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null)" = installed ] \
+            || return 1
+    done
+}
+
+# a run stopped in the middle of an install leaves dpkg waiting for this; if
+# a package still lacks a dependency, apt fetches it
+dpkg --configure -a || { apt_ready; $APT -f install; }
+
+BASE_PKGS="ca-certificates curl gnupg lsb-release software-properties-common make unzip"
+# shellcheck disable=SC2086
+if ! installed $BASE_PKGS; then
+    apt_ready
+    $APT install --no-install-recommends $BASE_PKGS
+fi
 
 echo "==> 1. kernel modules"
 printf 'vxlan\nbridge\n' > /etc/modules-load.d/badass.conf
@@ -35,17 +80,18 @@ echo "==> 2. docker"
 if ! command -v docker >/dev/null; then
     install -m0755 -d /etc/apt/keyrings
     curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-        | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+        | gpg --batch --yes --dearmor -o /etc/apt/keyrings/docker.gpg
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg]" \
          "https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" \
         > /etc/apt/sources.list.d/docker.list
-    apt-get update -qq
+    apt_update; APT_FRESH=1
     $APT install docker-ce docker-ce-cli containerd.io
 fi
 usermod -aG docker vagrant
 
 echo "==> 3. desktop"
-if ! dpkg -s xfce4-session >/dev/null 2>&1; then
+if ! installed xfce4-session lightdm; then
+    apt_ready
     # the bento box already ships VirtualBox Guest Additions; installing the
     # distro's virtualbox-guest-* packages on top would conflict with them
     $APT install --no-install-recommends xserver-xorg xinit dbus-x11 \
@@ -62,9 +108,11 @@ systemctl set-default graphical.target
 systemctl enable lightdm
 
 echo "==> 4. GNS3 and wireshark"
-if ! command -v gns3 >/dev/null; then
-    add-apt-repository -y ppa:gns3/ppa
-    apt-get update -qq
+# checked per package: a run that stopped after GNS3 but before wireshark
+# must still install wireshark the next time
+if ! installed gns3-server gns3-gui ubridge wireshark; then
+    add-apt-repository -y --no-update ppa:gns3/ppa
+    apt_update; APT_FRESH=1
     # let a normal user run ubridge (GNS3's link plumbing) and capture packets
     echo "ubridge ubridge/install-setuid boolean true" | debconf-set-selections
     echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
