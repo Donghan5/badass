@@ -14,7 +14,8 @@
 #                         opens like make up
 #   8. boot cleanup       remove what GNS3 leaves behind when the VM is
 #                         switched off with a project open
-#   9. ready version      build P1, P2, P2-multicast and P3 in profile "ready"
+#   9. ready version      build P1, P2, P2-multicast and P3 in profile "ready",
+#                         only the missing ones: a re-provision keeps them
 # ===========================================================================
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -300,7 +301,9 @@ systemctl daemon-reload
 systemctl enable gns3-cleanup.service
 
 echo "==> 9. the ready version: P1, P2, P2-multicast and P3, pre-built"
-sudo -u vagrant -H python3 /badass/scripts/ready.py \
+# only the missing ones: a re-provision ("vagrant provision") must not replace
+# projects that already exist - rebuilding them is "make rebuild"
+sudo -u vagrant -H python3 /badass/scripts/ready.py --if-missing \
     || echo "    not built now - make up builds the missing ones"
 
 # On the first build the desktop was installed after boot, so nothing has

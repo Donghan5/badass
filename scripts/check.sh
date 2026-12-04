@@ -38,7 +38,9 @@ ping_ok() {     # ping_ok NODE IP
 }
 
 no_ipv4() {     # no_ipv4 NODE  - nothing but 127.0.0.1
-    [ -z "$(on "$1" 'ip -4 addr' | grep inet | grep -v 127.0.0.1)" ]
+    # a node that is not running gives no output either: that must fail
+    addrs=$(on "$1" 'ip -4 addr') || return 1
+    [ -z "$(echo "$addrs" | grep inet | grep -vF 'inet 127.0.0.1/')" ]
 }
 
 mac_of() {      # mac_of NODE PREFIX  - MAC of the interface holding PREFIX.x

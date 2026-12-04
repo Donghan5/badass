@@ -12,9 +12,9 @@ nodes (the projects are set to start them automatically) and each one
 configures itself from the very same file you would paste into its console.
 
 Run bare, it rebuilds these four projects and touches nothing else ("make
-rebuild", and the VM's first provisioning). With --if-missing it builds only
-the ones that are missing and leaves the others as they are - what "make up"
-runs. A project that is rebuilt is kept aside until all the new ones are
+rebuild"). With --if-missing it builds only the ones that are missing and
+leaves the others as they are - what "make up" and the VM's provisioning
+run. A project that is rebuilt is kept aside until all the new ones are
 built, and put back if the build fails.
 """
 import base64, configparser, fcntl, json, os, shutil, subprocess, sys, time, urllib.request
@@ -24,6 +24,7 @@ PROJECTS = os.path.expanduser("~/GNS3/ready")
 PREVIOUS = os.path.expanduser("~/GNS3/ready.previous")   # old projects, kept until the new ones are built
 SET_ASIDE = ".set-aside"           # in PREVIOUS, once all are moved: what is being built
 DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")  # old projects, being deleted
+BROKEN = os.path.expanduser("~/GNS3/ready.broken")        # unreadable projects, kept for recovery
 LOCK = os.path.expanduser("~/GNS3/ready.lock")   # held by the one run allowed at a time
 PORT = 3099                       # a private server, just for building
 AUTH = {}                         # set in main() if the profile's server wants a login
@@ -199,9 +200,34 @@ def restore_previous():
     os.rmdir(PREVIOUS)
 
 
+def usable(name):
+    """The project's .gns3 file exists and reads as a GNS3 project.
+
+    A .gns3 cut short (the VM switched off while GNS3 wrote it) can not be
+    opened: it counts as missing, so it is built again. Its nodes are not
+    compared with TOPOLOGIES - a project changed by hand in GNS3 is kept.
+    A file that can not be READ (permissions, I/O error) says nothing about
+    the project: stop, rather than replace a project that may be fine."""
+    path = os.path.join(PROJECTS, name, name + ".gns3")
+    try:
+        with open(path, encoding="utf-8") as f:     # what GNS3 itself reads it as
+            data = json.load(f)
+    except FileNotFoundError:
+        return False
+    except ValueError:                              # not JSON, or not UTF-8
+        return False
+    except OSError as e:
+        sys.exit("can not read %s (%s) - fix that, then run this again" % (path, e.strerror))
+    # the fields GNS3 needs to load a project
+    if not isinstance(data, dict) or data.get("type") != "topology":
+        return False
+    topology = data.get("topology")
+    return (isinstance(data.get("project_id"), str) and isinstance(topology, dict)
+            and all(isinstance(topology.get(k, []), list) for k in ("nodes", "links", "drawings")))
+
+
 def missing():
-    return [name for name in TOPOLOGIES
-            if not os.path.isfile(os.path.join(PROJECTS, name, name + ".gns3"))]
+    return [name for name in TOPOLOGIES if not usable(name)]
 
 
 def main():
@@ -276,6 +302,16 @@ def main():
         raise
     server.terminate()
     server.wait()
+    # --if-missing replaced only unreadable projects: keep them, out of the
+    # projects folder, in case something in them can still be recovered. If
+    # this is cut short, restore_previous finds them gone and keeps the new
+    # ones.
+    if "--if-missing" in sys.argv[1:]:
+        for name in had_old:
+            kept = os.path.join(BROKEN, "%s-%s" % (name, time.strftime("%Y%m%d-%H%M%S")))
+            os.makedirs(BROKEN, exist_ok=True)
+            os.rename(os.path.join(PREVIOUS, name), kept)
+            print("  %s could not be read: rebuilt; the old one is in %s" % (name, kept))
     # all built: the old ones can go. Renamed first, so that a delete cut
     # short is never mistaken for a build cut short (restore_previous).
     os.rename(PREVIOUS, DISCARDED)

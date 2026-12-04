@@ -29,7 +29,7 @@ switch, so there is nothing to route.
 GNS3 basics (templates, adding and renaming nodes): `P1/README.md`.
 
 1. *File → New blank project*, named e.g. `my-P2` — not `P2`, which
-   `make up` rebuilds.
+   `make rebuild` rebuilds.
 2. Nodes: 2 × **badass host**, 2 × **badass router**, 1 × **Ethernet switch**
    (*Browse Switches* — built into GNS3, nothing to configure on it).
 3. Rename: `host_pzinurov-1`, `host_pzinurov-2`, `routeur_pzinurov-1`,

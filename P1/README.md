@@ -30,7 +30,7 @@ containers* lists *badass host* and *badass router*. To make one yourself:
 start command empty → console type `telnet` → *Finish*.
 
 1. *File → New blank project*, named e.g. `my-P1` — not `P1`, `P2` or `P3`,
-   which `make up` rebuilds.
+   which `make rebuild` rebuilds.
 2. Add the nodes: *Browse End Devices* (left toolbar) and drag **badass host**
    onto the canvas; *Browse Routers* and drag **badass router**.
 3. Rename them — names must carry the login: right-click → *Change hostname*

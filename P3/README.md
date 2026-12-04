@@ -39,7 +39,7 @@ file is just its address.
 GNS3 basics (templates, adding and renaming nodes): `P1/README.md`.
 
 1. *File → New blank project*, named e.g. `my-P3` — not `P3`, which
-   `make up` rebuilds.
+   `make rebuild` rebuilds.
 2. Nodes: 4 × **badass router**, 3 × **badass host**.
 3. Rename: `routeur_pzinurov-1` … `routeur_pzinurov-4`, `host_pzinurov-1` … `host_pzinurov-3`.
 4. Links (*Add a link*):
