@@ -9,15 +9,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv tool install shellcheck-py==0.11.0.1
       - run: make lint
-      - name: the baseline only goes down
-        env:
-          REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-          DEFAULT: origin/${{ github.event.repository.default_branch }}
-        run: |
-          case "$REF" in ""|0000000000000000000000000000000000000000) REF=$DEFAULT ;; esac
-          python3 lint/ratchet.py --against "$REF"

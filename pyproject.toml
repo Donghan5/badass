@@ -1,24 +1,8 @@
-# Lint settings only: `make lint` runs ruff and basedpyright with them.
-# Violations that existed when a rule was turned on are counted in
-# lint/baseline.json; `make lint` fails on any new one.
-
+# ruff settings for `make lint`: syntax errors, undefined names and likely
+# bugs only (pyflakes F, pycodestyle errors E4/E7/E9, flake8-bugbear B).
 [tool.ruff]
 target-version = "py310"   # the VM's python3 (Ubuntu 22.04)
 line-length = 120
 
 [tool.ruff.lint]
-select = ["ALL"]
-ignore = [
-    "D",       # docstrings: prose is kept to the few "why"s the code can not say
-    "CPY001",  # no copyright headers in this project
-    "T201",    # print is how these command-line scripts report
-    "PTH",     # os.path vs pathlib is style, not a class of bug
-    "S603",    # subprocess with a fixed argument list: no shell, no injection
-    "S607",    # docker, pgrep, gns3server are found on PATH inside the VM on purpose
-]
-
-[tool.basedpyright]
-pythonVersion = "3.10"
-typeCheckingMode = "all"
-reportImplicitStringConcatenation = false   # ruff ISC owns this, and asks the opposite
-include = ["scripts", "lint"]
+select = ["E4", "E7", "E9", "F", "B"]

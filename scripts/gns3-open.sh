@@ -10,13 +10,13 @@
 #   gns3-open.sh --rebuild  rebuild all four from the node files first
 #                           ("make rebuild" - after editing a node file)
 
-profile="--profile ready" dir=$HOME/GNS3/ready port=3081
+dir=$HOME/GNS3/ready port=3081
 project=$dir/P3/P3.gns3
 
 rebuild=
 [ "$1" = --rebuild ] && rebuild=1
 
-if ps -eo args= | grep -q '[g]ns3-gui/bin/python /usr/bin/gns3'; then
+if pgrep -f 'gns3-gui/bin/python /usr/bin/gns3' >/dev/null; then
     if [ -n "$rebuild" ]; then
         echo "GNS3 is open in the VM's window: quit it (File > Quit), then run this again."
         exit 1
@@ -50,7 +50,8 @@ age=$(ps -o etimes= -p "$session" | tr -d ' ')
 
 # start GNS3 inside the desktop session, detached from this terminal; its own
 # output goes to a log, so if it ever fails to start we can see why
-export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority" XDG_RUNTIME_DIR="/run/user/$(id -u)"
+XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority" XDG_RUNTIME_DIR
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 log=$HOME/.cache/gns3-open.log
 mkdir -p "$(dirname "$log")"
@@ -58,11 +59,11 @@ mkdir -p "$(dirname "$log")"
 
 STARTED=0 DIED=1 HUNG=2
 start_gns3() {
-    echo "--- $(date +%T): gns3 $profile $project" >> "$log"
-    setsid gns3 $profile "$project" </dev/null >>"$log" 2>&1 &
+    echo "--- $(date +%T): gns3 --profile ready $project" >> "$log"
+    setsid gns3 --profile ready "$project" </dev/null >>"$log" 2>&1 &
     for i in $(seq 60); do
         sleep 1
-        alive=$(ps -eo args= | grep -c '[g]ns3-gui/bin/python /usr/bin/gns3')
+        alive=$(pgrep -cf 'gns3-gui/bin/python /usr/bin/gns3')
         [ "$alive" = 0 ] && return "$DIED"
         ss -ltn | grep -q ":$port " && return "$STARTED"
     done

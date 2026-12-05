@@ -49,7 +49,7 @@ installed() {
 dpkg --configure -a || { apt_ready; $APT -f install; }
 
 BASE_PKGS="ca-certificates curl gnupg lsb-release software-properties-common make unzip"
-# shellcheck disable=SC2086
+# shellcheck disable=SC2086 # BASE_PKGS is a space-separated list, split into words on purpose
 if ! installed $BASE_PKGS; then
     apt_ready
     $APT install --no-install-recommends $BASE_PKGS

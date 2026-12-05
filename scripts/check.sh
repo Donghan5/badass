@@ -50,7 +50,7 @@ no_ipv4() {
     [ $# -eq 1 ] || die "usage: no_ipv4 NODE"
     # a node that is not running gives no output either: that must fail
     addrs=$(on "$1" 'ip -4 addr') || return 1
-    [ -z "$(echo "$addrs" | grep inet | grep -vF 'inet 127.0.0.1/')" ]
+    ! echo "$addrs" | grep inet | grep -qvF 'inet 127.0.0.1/'
 }
 
 mac_of() {
@@ -94,7 +94,7 @@ p1() {
     check    "$R: OSPF configured"           has $R "vtysh -c 'show running-config'" "router ospf"
     check    "$R: IS-IS configured"          has $R "vtysh -c 'show running-config'" "router isis"
     for n in host_pzinurov-1 $R; do
-        check "$n has no IPv4 address" no_ipv4 $n
+        check "$n has no IPv4 address" no_ipv4 "$n"
     done
 }
 
@@ -111,7 +111,7 @@ p2() {
     await 30 "$R2: vxlan10 is VNI 10, $peer2" has $R2 "ip -d link show vxlan10" "id 10 $peer2"
     for r in $R1 $R2; do
         check "$r: vxlan10 and eth1 in br0" \
-            at_least 2 $r "ip link show master br0" ' (vxlan10|eth1)[:@]'
+            at_least 2 "$r" "ip link show master br0" ' (vxlan10|eth1)[:@]'
     done
     await 30 "$H1 -> $H2 (30.1.1.2)" ping_ok $H1 30.1.1.2
     await 30 "$H2 -> $H1 (30.1.1.1)" ping_ok $H2 30.1.1.1
