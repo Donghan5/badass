@@ -12,56 +12,71 @@
 
 pass=0 fail=0
 
-# ------------------------------------------------------------------ helpers --
+die() {
+    echo "check.sh: $*" >&2
+    exit 2
+}
+
 # GNS3 names its containers GNS3.<...> and gives each the node's name as hostname
 NODES=$(docker ps -q --filter name=GNS3. \
         | xargs -r docker inspect -f '{{.Config.Hostname}} {{.Id}}')
 
-cid() {         # cid NODE -> its container id, empty if not running
+cid() {
+    [ $# -eq 1 ] || die "usage: cid NODE"
     echo "$NODES" | awk -v n="$1" '$1 == n { print $2 }'
 }
 
-on() {          # on NODE "command"  - run a command inside a node
+on() {
+    [ $# -eq 2 ] || die "usage: on NODE COMMAND"
     docker exec "$(cid "$1")" sh -c "$2" 2>/dev/null
 }
 
-has() {         # has NODE "command" TEXT  - the command's output contains TEXT
+has() {
+    [ $# -eq 3 ] || die "usage: has NODE COMMAND TEXT"
     on "$1" "$2" | grep -qF -- "$3"
 }
 
-at_least() {    # at_least N NODE "command" REGEX  - N or more output lines match
+at_least() {
+    [ $# -eq 4 ] || die "usage: at_least COUNT NODE COMMAND REGEX"
     [ "$(on "$2" "$3" | grep -cE -- "$4")" -ge "$1" ]
 }
 
-ping_ok() {     # ping_ok NODE IP
+ping_ok() {
+    [ $# -eq 2 ] || die "usage: ping_ok NODE IP"
     on "$1" "ping -c 1 -W 2 $2" >/dev/null
 }
 
-no_ipv4() {     # no_ipv4 NODE  - nothing but 127.0.0.1
+no_ipv4() {
+    [ $# -eq 1 ] || die "usage: no_ipv4 NODE"
     # a node that is not running gives no output either: that must fail
     addrs=$(on "$1" 'ip -4 addr') || return 1
     [ -z "$(echo "$addrs" | grep inet | grep -vF 'inet 127.0.0.1/')" ]
 }
 
-mac_of() {      # mac_of NODE PREFIX  - MAC of the interface holding PREFIX.x
+mac_of() {
+    [ $# -eq 2 ] || die "usage: mac_of NODE PREFIX"
     on "$1" "cat /sys/class/net/\$(ip -4 addr | awk '/inet $2/ { print \$NF }')/address"
 }
 
-learned() {     # learned ROUTER "command" HOST PREFIX  - HOST's MAC in the output
+learned() {
+    [ $# -eq 4 ] || die "usage: learned ROUTER COMMAND HOST PREFIX"
     m=$(mac_of "$3" "$4"); [ -n "$m" ] && has "$1" "$2" "$m"
 }
 
-report() {      # report OK DESCRIPTION
+report() {
+    [ $# -eq 2 ] || die "usage: report EXIT_STATUS DESCRIPTION"
     if [ "$1" = 0 ]; then pass=$((pass + 1)); echo "  ok    $2"
     else                  fail=$((fail + 1)); echo "  FAIL  $2"; fi
 }
 
-check() {       # check DESCRIPTION command...  - must be true now
+check() {
+    [ $# -ge 2 ] || die "usage: check DESCRIPTION COMMAND..."
     desc=$1; shift
     "$@"; report $? "$desc"
 }
 
-await() {       # await SECONDS DESCRIPTION command...  - must become true in time
+await() {
+    [ $# -ge 3 ] || die "usage: await SECONDS DESCRIPTION COMMAND..."
     end=$(($(date +%s) + $1)) desc=$2; shift 2
     until "$@"; do
         [ "$(date +%s)" -ge "$end" ] && { report 1 "$desc (waited)"; return; }
@@ -70,7 +85,6 @@ await() {       # await SECONDS DESCRIPTION command...  - must become true in ti
     report 0 "$desc"
 }
 
-# -------------------------------------------------------------------- parts --
 p1() {
     R=routeur_pzinurov
     for d in zebra bgpd ospfd isisd; do
@@ -127,7 +141,6 @@ p3() {
     done
 }
 
-# --------------------------------------------------------------------- main --
 part=$1
 if [ -z "$part" ]; then
     if   [ -n "$(cid routeur_pzinurov-4)" ]; then part=p3

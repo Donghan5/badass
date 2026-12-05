@@ -11,6 +11,7 @@ known violation makes it new: fix it then. --update only lowers counts;
 from __future__ import annotations
 
 import ast
+import functools
 import io
 import json
 import os
@@ -26,6 +27,7 @@ from typing import TypedDict, cast
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "lint" / "baseline.json"
 BASELINE_PATH = "lint/baseline.json"
+BASELINE_FORMAT = 2
 CONTROLLER = ROOT / "provision" / "gns3_controller.json"
 READY = "scripts/ready.py"
 RUFF = "ruff@0.17.6"
@@ -97,8 +99,44 @@ class PyrightOutput(TypedDict):
 
 
 def source_line(path: str, line: int) -> str:
+    """The line's code, without a Python trailing comment: comments are not code, so one can be edited freely.
+
+    Shell lines are kept whole: telling a shell comment from an argument needs the shell's own parser.
+    """
     lines = (ROOT / path).read_text(encoding="utf-8", errors="replace").splitlines()
-    return lines[line - 1].strip() if 0 < line <= len(lines) else ""
+    if not 0 < line <= len(lines):
+        return ""
+    text = lines[line - 1]
+    cut = python_comment_columns(path).get(line)
+    return (text[:cut].strip() or text.strip()) if cut is not None else text.strip()
+
+
+@functools.cache
+def python_comment_columns(path: str) -> dict[int, int]:
+    """Line -> column where its comment starts, from tokenizing the whole Python file."""
+    if not (path.endswith(".py") or PYTHON_SHEBANG.match(first_line(path))):
+        return {}
+    source = (ROOT / path).read_text(encoding="utf-8")
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return {}
+    return {t.start[0]: t.start[1] for t in tokens if t.type == tokenize.COMMENT and not SUPPRESSION.search(t.string)}
+
+
+def old_key(key: str) -> str:
+    """A key from a format 1 baseline, made comparable: its Python trailing comment taken out."""
+    tool, code, path, text = key.split(":", 3)
+    if not path.endswith(".py"):
+        return key
+    cut = len(text)
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                cut = token.start[1]
+    except (tokenize.TokenError, SyntaxError):
+        pass
+    return f"{tool}:{code}:{path}:{text[:cut].strip() or text.strip()}"
 
 
 def files() -> list[str]:
@@ -268,8 +306,12 @@ def collect() -> list[Finding]:
     ]
 
 
-def load_baseline(text: str) -> dict[str, int]:
-    return cast("dict[str, int]", json.loads(text))
+def load_baseline(text: str) -> tuple[Counter[str], bool]:
+    """The counts, and whether the file is in the current format (format 2: Python comments left out of keys)."""
+    data = cast("dict[str, object]", json.loads(text))
+    if data.get("format") == BASELINE_FORMAT:
+        return Counter(cast("dict[str, int]", data["violations"])), True
+    return Counter(cast("dict[str, int]", data)), False
 
 
 def against(ref: str) -> int:
@@ -284,8 +326,12 @@ def against(ref: str) -> int:
     if old.returncode != 0:
         print(f"lint: {ref} has no {BASELINE_PATH}; baseline not compared")
         return 0
-    before = load_baseline(old.stdout)
-    now = load_baseline(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
+    before, current_format = load_baseline(old.stdout)
+    if not current_format:
+        before = Counter[str]()
+        for key, n in load_baseline(old.stdout)[0].items():
+            before[old_key(key)] += n
+    now = load_baseline(BASELINE.read_text(encoding="utf-8"))[0] if BASELINE.exists() else Counter[str]()
     raised = sorted(k for k, n in now.items() if n > before.get(k, 0))
     if raised:
         print(f"lint: {BASELINE_PATH} allows violations it did not allow at {ref}. Fix them instead:")
@@ -303,7 +349,8 @@ def write_baseline(counts: Counter[str], worse: list[str], *, init: bool) -> int
         print("lint: --update only lowers the baseline. New violations must be fixed, not recorded:")
         print("\n".join(f"  {k}" for k in worse))
         return 1
-    _ = BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
+    data = {"format": BASELINE_FORMAT, "violations": dict(sorted(counts.items()))}
+    _ = BASELINE.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(f"lint: baseline written, {sum(counts.values())} known violations")
     return 0
 
@@ -318,7 +365,7 @@ def main() -> int:
 
     findings = collect()
     counts = Counter(f.key for f in findings)
-    baseline = load_baseline(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
+    baseline = load_baseline(BASELINE.read_text(encoding="utf-8"))[0] if BASELINE.exists() else Counter[str]()
     worse = sorted(k for k, n in counts.items() if n > baseline.get(k, 0))
     better = sorted(k for k, n in baseline.items() if counts.get(k, 0) < n)
 

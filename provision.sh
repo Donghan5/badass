@@ -1,22 +1,5 @@
 #!/bin/bash
-# ===========================================================================
-#  BADASS VM - everything the VM needs, top to bottom. Run by "vagrant up";
-#  safe to run again with "vagrant provision".
-#
-#   1. kernel modules     VXLAN and bridges, used inside the containers
-#   2. docker             GNS3 builds its nodes out of docker containers
-#   3. desktop            XFCE with autologin - GNS3 is a GUI
-#   4. GNS3 + wireshark   wireshark opens when you capture a link
-#   5. the two images     built from P1/host and P1/router
-#   6. GNS3 settings      GNS3 profile "ready", with the two images registered
-#                         as templates
-#   7. session            screen follows the window; GNS3 in the Applications menu
-#                         opens like make up
-#   8. boot cleanup       remove what GNS3 leaves behind when the VM is
-#                         switched off with a project open
-#   9. ready version      build P1, P2, P2-multicast and P3 in profile "ready",
-#                         only the missing ones: a re-provision keeps them
-# ===========================================================================
+# Run by "vagrant up"; safe to run again with "vagrant provision".
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 APT="apt-get -y -qq -o Dpkg::Options::=--force-confold"
@@ -127,14 +110,11 @@ docker build -q -t badass/host   /badass/P1/host
 docker build -q -t badass/router /badass/P1/router
 
 echo "==> 6. GNS3 settings and templates"
-# GNS3 profile "ready": its own settings, templates, server port (3081) and
-# projects folder (~/GNS3/ready, built in step 9).
-#
 # GNS3 rewrites these files itself when it exits, so they are only written
 # when they do not exist yet - a re-provision never undoes your own changes.
 # Consoles: GNS3 defaults to xterm/gnome-terminal and never picks
 # xfce4-terminal by itself - neither of the others is installed here.
-gns3_profile() {    # gns3_profile <settings dir> <projects dir> <server port>
+gns3_profile() {
     local dir=$1 projects=$2 port=$3
     mkdir -p "$dir" "$projects" "$HOME_DIR/GNS3/images"
     [ -f "$dir/gns3_gui.conf" ] || cat > "$dir/gns3_gui.conf" <<JSON
@@ -161,8 +141,8 @@ gns3_profile() {    # gns3_profile <settings dir> <projects dir> <server port>
     "version": "2.2.55"
 }
 JSON
-    # Write the full server profile on first boot. The partial profile left
-    # GNS3 waiting for the local server in a fresh VM.
+    # A partial server profile left GNS3 waiting for the local server in a
+    # fresh VM.
     if [ ! -f "$dir/gns3_server.conf" ]; then
         (
             umask 077

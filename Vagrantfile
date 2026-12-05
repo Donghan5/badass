@@ -1,8 +1,3 @@
-# BADASS - the project VM: Ubuntu 22.04, XFCE, Docker and GNS3.
-#
-#   vagrant up          build and boot (make up does it for you)
-#   vagrant provision   re-run provision.sh
-#   vagrant destroy     delete the VM (make destroy shuts it down first)
 Vagrant.configure("2") do |config|
   config.vm.box      = "bento/ubuntu-22.04"
   config.vm.hostname = "badass"

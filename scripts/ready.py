@@ -23,42 +23,42 @@ PROFILE_DIR = os.path.expanduser("~/.config/GNS3/2.2/profiles/ready")
 PROJECTS = os.path.expanduser("~/GNS3/ready")
 PREVIOUS = os.path.expanduser("~/GNS3/ready.previous")   # old projects, kept until the new ones are built
 SET_ASIDE = ".set-aside"           # in PREVIOUS, once all are moved: what is being built
-DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")  # old projects, being deleted
-BROKEN = os.path.expanduser("~/GNS3/ready.broken")        # unreadable projects, kept for recovery
-LOCK = os.path.expanduser("~/GNS3/ready.lock")   # held by the one run allowed at a time
+DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")
+BROKEN = os.path.expanduser("~/GNS3/ready.broken")
+LOCK = os.path.expanduser("~/GNS3/ready.lock")
 PORT = 3099                       # a private server, just for building
 AUTH = {}                         # set in main() if the profile's server wants a login
-HOST = "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd"     # template "badass host"
-ROUTER = "9c0edc46-ff18-57bb-93bf-6400ceb85c67"   # template "badass router"
+HOST_TEMPLATE = "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd"
+ROUTER_TEMPLATE = "9c0edc46-ff18-57bb-93bf-6400ceb85c67"
 SWITCH = "Ethernet switch"
-SIZE = {HOST: (65, 59), ROUTER: (51, 66), SWITCH: (72, 32)}   # icon sizes
+ICON_SIZE = {HOST_TEMPLATE: (65, 59), ROUTER_TEMPLATE: (51, 66), SWITCH: (72, 32)}
 LABEL = "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;"
 RED, BLUE = "#ff0000", "#4a90d9"
+BEHIND_NODES, ABOVE_NODES = 0, 2
 
 
-# ----------------------------------------------- annotations, as GNS3 draws them
 def ellipse(cx, cy, rx, ry, color):
     return ('<svg width="%d" height="%d"><ellipse cx="%d" cy="%d" rx="%d" ry="%d" fill="#ffffff" '
             'fill-opacity="0.0" stroke="%s" stroke-width="2" /></svg>' % (2*rx, 2*ry, rx, ry, rx, ry, color),
-            cx - rx, cy - ry, 0)
+            cx - rx, cy - ry, BEHIND_NODES)
 
 def rectangle(x, y, w, h, color):
     return ('<svg width="%d" height="%d"><rect width="%d" height="%d" fill="#ffffff" '
             'fill-opacity="0.0" stroke="%s" stroke-width="2" /></svg>' % (w, h, w, h, color),
-            x, y, 0)
+            x, y, BEHIND_NODES)
 
 def note(x, y, text):
     lines = text.split("\n")
     return ('<svg width="%d" height="%d"><text fill="#000000" fill-opacity="1.0" font-family="TypeWriter" '
             'font-size="10.0" font-weight="bold">%s</text></svg>' % (9 * max(map(len, lines)), 16 * len(lines), text),
-            x, y, 2)
+            x, y, ABOVE_NODES)
 
 
 # ------------------------------------- the topologies, laid out like the subject
 # nodes: {name: (template, centre x, centre y)}    links: (node, port, node, port)
 P2_NODES = {"Switch_pzinurov": (SWITCH, 0, -150),
-            "routeur_pzinurov-1": (ROUTER, -190, -30), "routeur_pzinurov-2": (ROUTER, 190, -30),
-            "host_pzinurov-1": (HOST, -280, 125), "host_pzinurov-2": (HOST, 280, 125)}
+            "routeur_pzinurov-1": (ROUTER_TEMPLATE, -190, -30), "routeur_pzinurov-2": (ROUTER_TEMPLATE, 190, -30),
+            "host_pzinurov-1": (HOST_TEMPLATE, -280, 125), "host_pzinurov-2": (HOST_TEMPLATE, 280, 125)}
 P2_LINKS = [("host_pzinurov-1", 1, "routeur_pzinurov-1", 1),
             ("routeur_pzinurov-1", 0, "Switch_pzinurov", 0),
             ("routeur_pzinurov-2", 0, "Switch_pzinurov", 1),
@@ -67,15 +67,16 @@ P2_DRAWINGS = [ellipse(0, -90, 290, 125, RED), note(295, -130, "VXLAN")]
 
 TOPOLOGIES = {
     "P1": dict(files="P1", zoom=100, links=[], drawings=[],
-               nodes={"host_pzinurov-1": (HOST, -150, 0), "routeur_pzinurov": (ROUTER, 100, -30)}),
+               nodes={"host_pzinurov-1": (HOST_TEMPLATE, -150, 0), "routeur_pzinurov": (ROUTER_TEMPLATE, 100, -30)}),
     "P2": dict(files="P2", suffix="_s", zoom=90, nodes=P2_NODES, links=P2_LINKS, drawings=P2_DRAWINGS),
     "P2-multicast": dict(files="P2", suffix="_g", zoom=90, nodes=P2_NODES, links=P2_LINKS, drawings=P2_DRAWINGS),
     "P3": dict(files="P3", zoom=90,
-               nodes={"routeur_pzinurov-1": (ROUTER, 0, -150),
-                      "routeur_pzinurov-2": (ROUTER, -220, -30), "routeur_pzinurov-3": (ROUTER, 0, -30),
-                      "routeur_pzinurov-4": (ROUTER, 220, -30),
-                      "host_pzinurov-1": (HOST, -220, 125), "host_pzinurov-2": (HOST, 0, 125),
-                      "host_pzinurov-3": (HOST, 220, 125)},
+               nodes={"routeur_pzinurov-1": (ROUTER_TEMPLATE, 0, -150),
+                      "routeur_pzinurov-2": (ROUTER_TEMPLATE, -220, -30),
+                      "routeur_pzinurov-3": (ROUTER_TEMPLATE, 0, -30),
+                      "routeur_pzinurov-4": (ROUTER_TEMPLATE, 220, -30),
+                      "host_pzinurov-1": (HOST_TEMPLATE, -220, 125), "host_pzinurov-2": (HOST_TEMPLATE, 0, 125),
+                      "host_pzinurov-3": (HOST_TEMPLATE, 220, 125)},
                links=[("routeur_pzinurov-1", 0, "routeur_pzinurov-2", 0), ("routeur_pzinurov-1", 1, "routeur_pzinurov-3", 1),
                       ("routeur_pzinurov-1", 2, "routeur_pzinurov-4", 2), ("routeur_pzinurov-2", 1, "host_pzinurov-1", 1),
                       ("routeur_pzinurov-3", 0, "host_pzinurov-2", 0), ("routeur_pzinurov-4", 0, "host_pzinurov-3", 0)],
@@ -84,10 +85,10 @@ TOPOLOGIES = {
                          note(-55, -158, "RR")]),
 }
 
-# what a node runs at start: its file, then a shell for the console.
-# A router first starts its routing daemons, as the image normally does.
-START = {HOST: 'sh -c "sh /config/{f}; exec sh"',
-         ROUTER: 'sh -c "/usr/lib/frr/frrinit.sh start >/dev/null; sh /config/{f}; exec sh"'}
+# A start command replaces the image's CMD, so a router's must start the
+# routing daemons itself.
+START = {HOST_TEMPLATE: 'sh -c "sh /config/{f}; exec sh"',
+         ROUTER_TEMPLATE: 'sh -c "/usr/lib/frr/frrinit.sh start >/dev/null; sh /config/{f}; exec sh"'}
 
 
 def api(method, path, body=None):
@@ -110,7 +111,7 @@ def build(name, files, nodes, links, drawings, zoom, suffix=""):
 
     ids, configs = {}, {}
     for node, (tpl, cx, cy) in nodes.items():
-        w, h = SIZE[tpl]
+        w, h = ICON_SIZE[tpl]
         n = api("POST", "/projects/%s/templates/%s" % (pid, switch if tpl == SWITCH else tpl),
                 {"x": int(cx - w / 2), "y": int(cy - h / 2), "compute_id": "local"})
         props = {"name": node}
@@ -134,8 +135,8 @@ def build(name, files, nodes, links, drawings, zoom, suffix=""):
                          "label": {"text": short[(nid, adapter, port)], "style": LABEL}})
         api("POST", "/projects/%s/links" % pid, {"nodes": ends})
 
-    for svg, x, y, z in drawings:                # shapes behind the nodes, notes on top
-        api("POST", "/projects/%s/drawings" % pid, {"svg": svg, "x": x, "y": y, "z": z, "locked": z == 0})
+    for svg, x, y, z in drawings:
+        _ = api("POST", f"/projects/{pid}/drawings", {"svg": svg, "x": x, "y": y, "z": z, "locked": z == BEHIND_NODES})
     api("POST", "/projects/%s/close" % pid)
 
     # the node's file goes where GNS3 keeps the node's /config folder
@@ -187,7 +188,7 @@ def restore_previous():
                 remove(os.path.join(PROJECTS, name))
                 os.rename(old, os.path.join(PROJECTS, name))
             else:
-                remove(os.path.join(PROJECTS, name))    # no old one: drop the new one
+                remove(os.path.join(PROJECTS, name))
         os.remove(marker)
     else:
         # Cut short while setting aside: nothing new exists yet.
@@ -253,7 +254,7 @@ def main():
         remove(DISCARDED)
     names = missing() if "--if-missing" in sys.argv[1:] else list(TOPOLOGIES)
     if not names:
-        return                                      # all four there: nothing to do
+        return
 
     cfg = configparser.ConfigParser()
     cfg.read(os.path.join(PROFILE_DIR, "gns3_server.conf"))
