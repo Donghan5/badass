@@ -17,7 +17,19 @@ leaves the others as they are - what "make up" and the VM's provisioning
 run. A project that is rebuilt is kept aside until all the new ones are
 built, and put back if the build fails.
 """
-import base64, configparser, fcntl, json, os, shutil, subprocess, sys, time, urllib.request
+import base64
+import configparser
+import fcntl
+import http.client
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from typing import cast
 
 PROFILE_DIR = os.path.expanduser("~/.config/GNS3/2.2/profiles/ready")
 PROJECTS = os.path.expanduser("~/GNS3/ready")
@@ -27,7 +39,9 @@ DISCARDED = os.path.expanduser("~/GNS3/ready.discarded")
 BROKEN = os.path.expanduser("~/GNS3/ready.broken")
 LOCK = os.path.expanduser("~/GNS3/ready.lock")
 PORT = 3099                       # a private server, just for building
-AUTH = {}                         # set in main() if the profile's server wants a login
+AUTH: dict[str, str] = {}         # set in main() if the profile's server wants a login
+SERVER_START_TIMEOUT = 30
+PROBE_TIMEOUT = 2
 HOST_TEMPLATE = "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd"
 ROUTER_TEMPLATE = "9c0edc46-ff18-57bb-93bf-6400ceb85c67"
 SWITCH = "Ethernet switch"
@@ -101,6 +115,40 @@ def api(method, path, body=None):
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
         sys.exit("GNS3 refused %s %s: %s" % (method, path, e.read().decode(errors="replace")))
+
+
+def wait_for_server(server: subprocess.Popen[bytes]) -> None:
+    deadline = time.monotonic() + SERVER_START_TIMEOUT
+    probe = urllib.request.Request(f"http://127.0.0.1:{PORT}/v2/version", headers=AUTH)
+    while (left := deadline - time.monotonic()) > 0:
+        if server.poll() is None and answers_version(probe, min(PROBE_TIMEOUT, left)) and server.poll() is None:
+            return
+        if (status := server.poll()) is not None:
+            sys.exit(f"gns3server exited (status {status}) before answering on port {PORT}")
+        time.sleep(min(0.5, max(0.0, deadline - time.monotonic())))
+    sys.exit(f"gns3server did not answer on port {PORT} within {SERVER_START_TIMEOUT} s")
+
+
+def answers_version(probe: urllib.request.Request, timeout: float) -> bool:
+    """GNS3 answered GET /version with its version, as JSON: it is ready for the API calls that follow."""
+    try:
+        response = cast("http.client.HTTPResponse", urllib.request.urlopen(probe, timeout=timeout))
+        with response:
+            body = cast("object", json.loads(response.read()))
+    except urllib.error.HTTPError as e:
+        sys.exit(f"GNS3 refused GET /version: HTTP {e.code} {e.reason}")
+    except (OSError, ValueError, http.client.HTTPException):
+        return False
+    return isinstance(body, dict) and "version" in body
+
+
+def stop(server: subprocess.Popen[bytes]) -> None:
+    server.terminate()
+    try:
+        _ = server.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        _ = server.wait()
 
 
 def build(name, files, nodes, links, drawings, zoom, suffix=""):
@@ -286,23 +334,17 @@ def main():
     try:
         server = subprocess.Popen(["gns3server", "--local", "--profile", "ready", "--port", str(PORT)],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(60):
-            try:
-                api("GET", "/version"); break
-            except OSError:
-                time.sleep(0.5)
+        wait_for_server(server)
         print("fully made projects in %s:" % PROJECTS)
         for name in names:
             build(name, **TOPOLOGIES[name])
     except BaseException:
         if server:
-            server.terminate()
-            server.wait()
+            stop(server)
         restore_previous()
         print("build failed - the previous projects are back in place", file=sys.stderr)
         raise
-    server.terminate()
-    server.wait()
+    stop(server)
     # --if-missing replaced only unreadable projects: keep them, out of the
     # projects folder, in case something in them can still be recovered. If
     # this is cut short, restore_previous finds them gone and keeps the new
