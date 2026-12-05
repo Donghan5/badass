@@ -115,16 +115,10 @@ Codex가 이를 검토했습니다. 3개는 반대해서 뺐고, 제가 놓친 �
 
 ## 4순위: 도구
 
-### 12. `make lint`
-- shellcheck로 `provision.sh`와 `scripts/*.sh`를 검사합니다(shebang으로 셸 판별).
-- shebang이 없는 노드 파일(`P*/routeur_*`, `P*/host_*`)은 `-s sh`로 검사합니다.
-- Python은 `__pycache__`를 남기지 않도록 메모리에서 컴파일해 검사합니다.
-- 호스트에서 실행합니다. shellcheck는 이 컴퓨터에 아직 설치되어 있지 않습니다.
-
-### 13. `make help`
+### 12. `make help`
 - 사용법을 출력하는 타깃을 추가합니다. 기본 동작(`make` = `make up`)은 그대로 둡니다.
 
-### 14. Docker 이미지 다시 빌드
+### 13. Docker 이미지 다시 빌드
 - `P1/host`나 `P1/router`의 Dockerfile을 고쳐도 지금은 다시 빌드할 make 명령이 없습니다.
 - VM 안에서 기존 빌드 명령(`provision.sh` 5단계)을 재사용하는 `make images`를 추가합니다.
 - `make provision` 별칭은 1번(재provision 시 프로젝트 재생성)을 고친 뒤에 고려합니다.
