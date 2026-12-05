@@ -1,0 +1,11 @@
+# Optional checks on top of the defaults. Not enabled: quote-safe-variables,
+# require-double-brackets and require-variable-braces (style only, and
+# [[ ]] does not exist in sh).
+enable=add-default-case
+enable=avoid-negated-conditions
+enable=avoid-nullary-conditions
+enable=check-extra-masked-returns
+enable=check-set-e-suppressed
+enable=check-unassigned-uppercase
+enable=deprecate-which
+enable=useless-use-of-cat

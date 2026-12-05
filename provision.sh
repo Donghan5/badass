@@ -192,59 +192,8 @@ udp_end_port_range = 20000
 CONF
         )
     fi
-    [ -f "$dir/gns3_controller.conf" ] || cat > "$dir/gns3_controller.conf" <<'JSON'
-{
-    "templates": [
-        {
-            "template_id": "dbaed0c6-d89d-5b86-bdd2-8e2a42887bbd",
-            "template_type": "docker",
-            "name": "badass host",
-            "image": "badass/host:latest",
-            "category": "guest",
-            "symbol": ":/symbols/docker_guest.svg",
-            "default_name_format": "host_pzinurov-{0}",
-            "adapters": 2,
-            "console_type": "telnet",
-            "console_auto_start": false,
-            "console_http_path": "/",
-            "console_http_port": 80,
-            "console_resolution": "1024x768",
-            "start_command": "",
-            "environment": "",
-            "extra_hosts": "",
-            "extra_volumes": [],
-            "custom_adapters": [],
-            "usage": "",
-            "compute_id": "local",
-            "builtin": false
-        },
-        {
-            "template_id": "9c0edc46-ff18-57bb-93bf-6400ceb85c67",
-            "template_type": "docker",
-            "name": "badass router",
-            "image": "badass/router:latest",
-            "category": "router",
-            "symbol": ":/symbols/classic/route_switch_processor.svg",
-            "default_name_format": "routeur_pzinurov-{0}",
-            "adapters": 4,
-            "console_type": "telnet",
-            "console_auto_start": false,
-            "console_http_path": "/",
-            "console_http_port": 80,
-            "console_resolution": "1024x768",
-            "start_command": "",
-            "environment": "",
-            "extra_hosts": "",
-            "extra_volumes": [],
-            "custom_adapters": [],
-            "usage": "",
-            "compute_id": "local",
-            "builtin": false
-        }
-    ],
-    "version": "2.2.55"
-}
-JSON
+    [ -f "$dir/gns3_controller.conf" ] ||
+        cat < /badass/provision/gns3_controller.json > "$dir/gns3_controller.conf"
 }
 gns3_profile "$GNS3_CFG/profiles/ready" "$HOME_DIR/GNS3/ready" 3081
 

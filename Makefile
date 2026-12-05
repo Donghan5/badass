@@ -7,6 +7,8 @@
 #   make halt      shut the VM down cleanly
 #   make destroy   shut the VM down cleanly, then delete it
 #   make test      check the part open in GNS3 (or: make test P=p2)
+#   make lint      shellcheck, ruff, basedpyright and the repo's own checks,
+#                  on this machine (needs uv and shellcheck 0.11.0)
 #
 # Closing the VM's window also shuts it down cleanly.
 
@@ -27,4 +29,10 @@ destroy: halt
 test:
 	vagrant ssh -c '/badass/scripts/check.sh $(P)'
 
-.PHONY: up rebuild halt destroy test
+lint:
+	python3 lint/ratchet.py
+
+lint-baseline:
+	python3 lint/ratchet.py --update
+
+.PHONY: up rebuild halt destroy test lint lint-baseline
