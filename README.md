@@ -80,12 +80,13 @@ make test P=p2       # or named: p1, p2, p3
 ```
 
 `scripts/check.sh` runs commands inside the nodes and compares the answers
-with what the part must show: daemons and no address (P1); VNI 10, the peer
-or group, ping both ways and remote MACs learned (P2, static or multicast);
-OSPF and BGP up, type 3 and type 2 routes, all six host pairs (P3). It only
-looks — it never configures anything — so what passes is what the evaluator
-sees. It waits up to a minute for OSPF and BGP; it exits non-zero on any
-failure. Packet captures and the step-by-step EVPN demo stay manual.
+with what the part must show: daemons and no address (P1); VNI 10, the peer or
+group, ping both ways and remote MACs learned (P2, static or multicast); OSPF
+and BGP up, type 3 and type 2 routes, ping between every two hosts, both ways
+(P3). It only looks — it never configures anything — so what passes is what
+the evaluator sees. It waits up to a minute for OSPF and BGP; it exits
+non-zero on any failure. Packet captures and the step-by-step EVPN demo stay
+manual.
 
 ## What's where
 
