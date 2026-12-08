@@ -12,7 +12,6 @@ share/*
 !share/README.md
 p1-interactive.html
 /docs/
-badass-study.html
 agent-workflow.md
 AGENTS.md
 .claude
