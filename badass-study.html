@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BADASS · P1 P2 P3 study guide (STE)</title>
+<style>
+:root{--paper:#f6f4ee;--panel:#fffdf8;--ink:#1b2a2f;--muted:#5a6a6e;--line:#d3d6cc;--acc:#0b5d4b;--acc2:#b4531f;--blue:#2d6fb3;--hl:#ffe9a8;--code:#18252a;--codeink:#e8efe9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:10}
+.bar{max-width:1120px;margin:0 auto;padding:.6rem 1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.bar h1{font:600 1.05rem/1.2 Georgia,serif;margin:0 1rem 0 0}
+nav button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:.35rem .8rem;border-radius:4px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.spacer{flex:1}
+main{max-width:1120px;margin:0 auto;padding:1.5rem 1rem 4rem}
+section.part{display:none;scroll-margin-top:90px}section.part.active{display:block}
+h2{font:600 1.9rem/1.15 Georgia,serif;margin:.3rem 0 .4rem}
+h3{font-size:1.1rem;margin:2rem 0 .6rem;padding-top:.8rem;border-top:1px solid var(--line)}
+h3 .num{color:var(--acc);margin-right:.4rem}
+p{margin:.45rem 0;max-width:75ch}
+.lead{color:var(--muted);font-size:1.02rem}
+.ko{display:none;background:#eef4fb;border-left:3px solid var(--blue);padding:.45rem .7rem;margin:.5rem 0;max-width:75ch;font-size:.93rem}
+body.ko-on .ko{display:block}
+.note,.warn,.caution{border:1px solid var(--line);border-left-width:4px;padding:.5rem .8rem;margin:.7rem 0;max-width:75ch;background:var(--panel)}
+.note{border-left-color:var(--blue)}.caution{border-left-color:var(--acc2)}.warn{border-left-color:#b02020}
+.note b,.caution b,.warn b{letter-spacing:.04em}
+code,pre{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-size:.88em}
+:not(pre)>code{background:#e9e8df;padding:.05rem .3rem;border-radius:3px}
+pre{background:var(--code);color:var(--codeink);padding:.8rem 1rem;border-radius:5px;overflow:auto;margin:.6rem 0}
+table{border-collapse:collapse;margin:.6rem 0;font-size:.92rem}
+th,td{border:1px solid var(--line);padding:.3rem .6rem;text-align:left;vertical-align:top}
+th{background:#ecebe3}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:1rem;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem}
+svg.topo{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+svg .node{cursor:pointer}
+svg .node rect{fill:#fff;stroke:var(--ink);stroke-width:1.5}
+svg .node.router rect{fill:#e3f0ea}
+svg .node.host rect{fill:#f3efe2}
+svg .node.switch rect{fill:#e8e8f4}
+svg .node.sel rect{stroke:var(--acc2);stroke-width:3}
+svg .node.flash rect{fill:var(--hl);stroke:var(--acc2);stroke-width:3}
+svg .node text{font-size:14px;font-weight:600;text-anchor:middle;pointer-events:none}
+svg .node .sub{font-size:12px;font-weight:400;fill:var(--muted)}
+svg .link{stroke:#7b8a88;stroke-width:2}
+svg .link.flash{stroke:var(--acc2);stroke-width:5}
+svg .tun{stroke:var(--acc);stroke-width:2.5;stroke-dasharray:7 5;fill:none}
+svg .tun.flash{stroke:var(--acc2);stroke-width:4}
+svg .lbl{font-size:12.5px;fill:var(--muted)}
+svg .zone{fill:none;stroke-width:1.5;stroke-dasharray:4 4}
+.file{margin:0;padding:.3rem 0;border-radius:5px;background:var(--code);color:var(--codeink);max-height:420px;overflow:auto}
+.file div{padding:0 .8rem;white-space:pre;cursor:pointer;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.84em;line-height:1.55}
+.file div.c{color:#8fa39b;cursor:default}
+.file div.x:hover{background:#2a3c41}
+.file div.cur{background:#3d5a4f;outline:1px solid #7fc4a8}
+.file div.diff{border-left:3px solid #f0b35b}
+.expl{min-height:4.5rem;margin-top:.6rem}
+.expl .t{font-weight:650}
+.tabs2{display:flex;gap:.35rem;flex-wrap:wrap;margin:.4rem 0}
+.tabs2 .btn{padding:.2rem .6rem;font-size:.88rem}
+ol.proc{padding-left:0;list-style:none;counter-reset:s;max-width:80ch}
+ol.proc li{counter-increment:s;display:grid;grid-template-columns:2rem 1fr;gap:.3rem;padding:.35rem 0;border-bottom:1px dashed var(--line)}
+ol.proc li::before{content:counter(s)".";font-weight:700;color:var(--acc)}
+ol.proc label{cursor:pointer}
+ol.proc input{margin-right:.45rem}
+ol.proc li.done label{color:var(--muted);text-decoration:line-through}
+.stack{display:flex;flex-direction:column;gap:3px;margin:.5rem 0}
+.layer{padding:.3rem .6rem;border-radius:4px;font-size:.86rem;font-family:ui-monospace,Menlo,monospace;border:1px solid transparent;transition:all .25s}
+.layer.outer{background:#fde3cf;border-color:#e3a77a}
+.layer.vx{background:#ffd9a0;border-color:#d89a3c}
+.layer.inner{background:#d8ece4;border-color:#87bba5}
+.layer.ctrl{background:#dfe6f6;border-color:#8ea4d6}
+.layer.new{animation:pop .5s}
+@keyframes pop{from{transform:scale(.92);opacity:.2}to{transform:none;opacity:1}}
+.walknav{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}
+.walknav .pos{color:var(--muted);font-size:.9rem;min-width:6rem}
+.walktext{min-height:3.2rem}
+.quiz .q{margin:1rem 0;padding:.7rem .9rem;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.quiz .q p{font-weight:600}
+.quiz .opt{display:block;width:100%;text-align:left;margin:.3rem 0;font:inherit;padding:.4rem .7rem;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer}
+.quiz .opt.right{background:#d9f0e2;border-color:#3e9a65}
+.quiz .opt.wrong{background:#f8dcdc;border-color:#c25454}
+.quiz .why{display:none;margin-top:.4rem;color:var(--muted)}
+.quiz .q.answered .why{display:block}
+.score{font-weight:600}
+.legend-ste{display:none}
+body.ste-on .legend-ste{display:block}
+.overview-flow{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin:1rem 0}
+@media(max-width:760px){.overview-flow{grid-template-columns:1fr}}
+.overview-flow .card h4{margin:.1rem 0 .3rem}
+.cmp td:first-child{font-weight:600;white-space:nowrap}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 .3rem;font-size:.85em;background:#fff}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>BADASS study guide</h1>
+  <nav role="tablist">
+    <button data-tab="ov" aria-selected="true">Overview</button>
+    <button data-tab="p1">P1</button>
+    <button data-tab="p2">P2</button>
+    <button data-tab="p3">P3</button>
+  </nav>
+  <span class="spacer"></span>
+  <button class="btn" id="steBtn" title="Show the STE writing rules used in this guide">STE rules</button>
+  <button class="btn" id="koBtn" title="Show short Korean notes">한국어 요점</button>
+  <button class="btn" id="resetBtn" title="Clear checkboxes and quiz answers">Reset progress</button>
+</div></header>
+
+<main>
+<!-- ================================================================ OVERVIEW -->
+<section class="part active" id="ov">
+  <h2>How the three parts work</h2>
+  <p class="lead">This guide describes the current code base. The text uses ASD-STE100 Simplified Technical English. Procedures use commands. Descriptions use the present tense.</p>
+
+  <div class="card legend-ste">
+    <b>STE rules in this guide</b>
+    <ul>
+      <li>One sentence gives one instruction or one fact.</li>
+      <li>A procedural sentence has a maximum of 20 words. A descriptive sentence has a maximum of 25 words.</li>
+      <li>Procedures use the imperative ("Start the nodes."). Descriptions use the active voice and the present tense.</li>
+      <li>Each procedure step has one action. Each step has a number.</li>
+      <li><b>WARNING</b> = risk to people or data. <b>CAUTION</b> = risk to the equipment or the setup. <b>NOTE</b> = useful information.</li>
+      <li>Technical names (VXLAN, VNI, bridge, route reflector) are kept as technical names.</li>
+    </ul>
+  </div>
+
+  <h3><span class="num">1</span>General description</h3>
+  <p>The project has three parts. Each part is a GNS3 project. P2 has two projects: <code>P2</code> (static) and <code>P2-multicast</code>.</p>
+  <p>All hosts and routers come from two Docker images. P1 makes these two images. The P2 switch is the built-in GNS3 Ethernet switch.</p>
+  <p>Most nodes have one file with their name. The file contains the exact commands for that node. The P1 host and the P2 switch have no file.</p>
+  <p>When a project opens, each node starts. Then each node runs its own file.</p>
+  <p class="ko">세 파트 모두 P1에서 만든 Docker 이미지 2개(host, router)로 구성됩니다. 각 노드 이름과 같은 파일이 그 노드의 설정 스크립트이고, 프로젝트를 열면 노드가 부팅하며 자기 파일을 실행합니다.</p>
+
+  <div class="overview-flow">
+    <div class="card"><h4>P1 — the images</h4><p>Two images: <code>badass/host</code> and <code>badass/router</code>. The router runs zebra, bgpd, ospfd and isisd. No node has an IP address.</p></div>
+    <div class="card"><h4>P2 — a VXLAN</h4><p>Two routers connect two hosts with a VXLAN tunnel (VNI 10). The routers find each other by a static peer or by a multicast group.</p></div>
+    <div class="card"><h4>P3 — BGP EVPN</h4><p>The same VXLAN on three leaves. OSPF connects the loopbacks. BGP EVPN tells each leaf which MAC is behind which leaf.</p></div>
+  </div>
+
+  <h3><span class="num">2</span>Comparison of the three parts</h3>
+  <table class="cmp">
+    <tr><th></th><th>P1</th><th>P2</th><th>P3</th></tr>
+    <tr><td>Nodes</td><td>1 host, 1 router</td><td>2 hosts, 2 routers, 1 switch</td><td>3 hosts, 4 routers</td></tr>
+    <tr><td>Host network</td><td>none</td><td>30.1.1.0/24</td><td>20.1.1.0/24</td></tr>
+    <tr><td>Underlay</td><td>none</td><td>10.1.1.0/24, one switch</td><td>3 × /30 links + loopbacks 1.1.1.1–4, OSPF area 0</td></tr>
+    <tr><td>Tunnel</td><td>none</td><td><code>vxlan10</code>, VNI 10, UDP 4789</td><td><code>vxlan10</code>, VNI 10, UDP 4789, <code>nolearning</code></td></tr>
+    <tr><td>How a router finds remote MACs</td><td>—</td><td>Flood and learn (data plane)</td><td>BGP EVPN type 2 routes (control plane)</td></tr>
+    <tr><td>How broadcast is sent</td><td>—</td><td>static: to the peer · multicast: to 239.1.1.1</td><td>one copy to each VTEP from the type 3 routes</td></tr>
+    <tr><td>FRR daemons</td><td>configured, idle</td><td>idle</td><td>OSPF + BGP in use</td></tr>
+  </table>
+
+  <h3><span class="num">3</span>How a node gets its configuration</h3>
+  <p><code>scripts/ready.py</code> builds the projects P1, P2, P2-multicast and P3. It copies each node file into <code>/config</code> in the node. Then it sets the start command of the node.</p>
+<pre>host   : sh -c "sh /config/&lt;file&gt;; exec sh"
+router : sh -c "/usr/lib/frr/frrinit.sh start &gt;/dev/null; sh /config/&lt;file&gt;; exec sh"</pre>
+  <p>The router starts the FRR daemons first. Then it runs its file. The file can then send commands to the daemons with <code>vtysh</code>.</p>
+  <p>The last command, <code>exec sh</code>, gives a shell. The GNS3 console connects to this shell.</p>
+  <table>
+    <tr><th>Command</th><th>Result</th></tr>
+    <tr><td><code>make up</code></td><td>Starts the VM. Builds only the missing projects. Opens GNS3 on P3.</td></tr>
+    <tr><td><code>make rebuild</code></td><td>Builds all four projects again from the node files. Keeps the old projects until the new ones are complete. If the build fails, it puts the old projects back.</td></tr>
+    <tr><td><code>make test P=p2</code></td><td>Runs <code>scripts/check.sh</code>. The script only reads. It does not change a node. Without <code>P</code>, it finds the part from the nodes that run.</td></tr>
+    <tr><td><code>make halt</code></td><td>Stops the VM correctly. To close the VM window has the same result.</td></tr>
+    <tr><td><code>make destroy</code></td><td>Stops the VM and deletes it. The files in the repository and in <code>share/</code> stay.</td></tr>
+  </table>
+  <p>GNS3 opens on P3. To open a different part, select <i>File → Open project</i>. There are four ready-made projects:</p>
+  <table>
+    <tr><th>Project</th><th>Node files</th></tr>
+    <tr><td><code>P1</code></td><td><code>P1/routeur_pzinurov</code> (the host has no file)</td></tr>
+    <tr><td><code>P2</code></td><td><code>P2/host_*</code> and the static router files <code>P2/routeur_*_s</code></td></tr>
+    <tr><td><code>P2-multicast</code></td><td><code>P2/host_*</code> and the multicast router files <code>P2/routeur_*_g</code></td></tr>
+    <tr><td><code>P3</code></td><td><code>P3/routeur_*</code> and <code>P3/host_*</code></td></tr>
+  </table>
+  <div class="note"><b>NOTE:</b> <code>make test</code> stops if two projects run at the same time. Close one project, then run the test again.</div>
+  <div class="caution"><b>CAUTION:</b> Do not edit the projects named P1, P2, P2-multicast or P3 by hand. <code>make rebuild</code> replaces them. Use a different name, for example <code>my-P2</code>.</div>
+  <div class="note"><b>NOTE:</b> After you edit a node file, quit GNS3. Then run <code>make rebuild</code>.</div>
+  <p class="ko">파일을 고친 뒤에는 GNS3를 종료하고 <code>make rebuild</code>. <code>make up</code>은 없는 프로젝트만 만들기 때문에 수정 사항이 반영되지 않습니다.</p>
+</section>
+
+<!-- ================================================================ P1 -->
+<section class="part" id="p1">
+  <h2>P1 — GNS3 with two Docker images</h2>
+  <p class="lead">P1 makes the two images. All nodes of P2 and P3 use these images.</p>
+
+  <h3><span class="num">1</span>Description</h3>
+  <p>The host image is Alpine 3.22. Alpine uses busybox, so <code>sh</code>, <code>ip</code> and <code>ping</code> are available.</p>
+  <p>The router image is the official FRRouting image, version 10.5.5. The Dockerfile enables bgpd, ospfd and isisd. zebra always starts.</p>
+  <p>The router node runs <code>P1/routeur_pzinurov</code>. This file gives each routing engine an instance and a name. BGP and OSPF get a router ID. IS-IS gets a NET. The file gives no IP address.</p>
+  <p class="ko">P1의 핵심: ① 이미지 2개 빌드 ② 라우터는 BGP/OSPF/IS-IS 데몬이 "켜져 있고 설정되어 있어야" 함 ③ 단, IP 주소는 없어야 함. router-id는 프로토콜 안의 이름일 뿐 인터페이스 주소가 아닙니다.</p>
+
+  <h3><span class="num">2</span>Topology and files</h3>
+  <p>Click a node. Then click a line of the file to read its explanation.</p>
+  <div class="grid2">
+    <div>
+      <svg class="topo" id="topo-p1" viewBox="0 0 600 260"></svg>
+      <div class="card" style="margin-top:.8rem">
+        <b>Build chain</b>
+        <pre>P1/host/Dockerfile   --docker build--&gt;  badass/host    --GNS3 template--&gt;  "badass host"
+P1/router/Dockerfile --docker build--&gt;  badass/router  --GNS3 template--&gt;  "badass router"</pre>
+        <p>GNS3 makes the container of a node when the project opens. It uses the image as it is at that time.</p>
+      </div>
+    </div>
+    <div class="card"><div class="tabs2" id="files-p1"></div><div class="file" id="file-p1"></div><div class="expl" id="expl-p1"></div></div>
+  </div>
+
+  <h3><span class="num">3</span>Procedure — build P1 by hand</h3>
+  <ol class="proc" data-key="p1">
+    <li>In GNS3, select <i>File → New blank project</i>. Use the name <code>my-P1</code>.</li>
+    <li>From <i>Browse End Devices</i>, put one <b>badass host</b> on the canvas.</li>
+    <li>From <i>Browse Routers</i>, put one <b>badass router</b> on the canvas.</li>
+    <li>Change the hostnames to <code>host_pzinurov-1</code> and <code>routeur_pzinurov</code>. Do this before you start the nodes.</li>
+    <li>Do not connect a link. P1 has no links.</li>
+    <li>Select <i>Start/Resume all nodes</i>. Make sure that both nodes are green.</li>
+    <li>Open the router console. Paste the file <code>P1/routeur_pzinurov</code>.</li>
+    <li>Do the checks in step 5 below.</li>
+    <li>Stop all nodes.</li>
+    <li>Select <i>File → Export portable project</i>. Save to <code>/badass/P1/P1.gns3project</code>.</li>
+  </ol>
+  <div class="caution"><b>CAUTION:</b> Stop the nodes before the export. If the nodes run, GNS3 makes an empty file of 0 bytes.</div>
+  <div class="note"><b>NOTE:</b> If you change a Dockerfile, build the image again (<code>docker build -t badass/router /badass/P1/router</code>). Then close and open the project again.</div>
+
+  <h3><span class="num">4</span>Boot sequence of the router</h3>
+  <div class="card">
+    <div class="walknav"><button class="btn" data-walk="p1boot" data-d="-1">◀ Back</button><button class="btn" data-walk="p1boot" data-d="1">Next ▶</button><span class="pos" id="pos-p1boot"></span></div>
+    <div class="walktext" id="text-p1boot"></div>
+    <div class="stack" id="stack-p1boot"></div>
+  </div>
+
+  <h3><span class="num">5</span>Verification</h3>
+  <table>
+    <tr><th>Node</th><th>Command</th><th>Expected result</th></tr>
+    <tr><td>host</td><td><code>ps</code></td><td><code>/bin/sh</code> and the GNS3 console shell only</td></tr>
+    <tr><td>host</td><td><code>ip addr</code></td><td>No IPv4 address other than 127.0.0.1.</td></tr>
+    <tr><td>router</td><td><code>ps</code></td><td>watchfrr, zebra, bgpd, ospfd, isisd (also mgmtd, staticd)</td></tr>
+    <tr><td>router</td><td><code>ip addr</code></td><td>No IPv4 address other than 127.0.0.1.</td></tr>
+    <tr><td>router</td><td><code>vtysh -c "show running-config"</code></td><td><code>router bgp 65001</code>, <code>router ospf</code>, <code>router isis 1</code></td></tr>
+  </table>
+  <p><code>make test P=p1</code> does these checks: zebra, bgpd, ospfd and isisd run; BGP AS 65001, OSPF and IS-IS are in the configuration; the two nodes have no IPv4 address.</p>
+
+  <h3><span class="num">6</span>Test your knowledge</h3>
+  <div class="quiz" id="quiz-p1"></div>
+</section>
+
+<!-- ================================================================ P2 -->
+<section class="part" id="p2">
+  <h2>P2 — a VXLAN, static then multicast</h2>
+  <p class="lead">Two hosts share one Ethernet segment. A different network is between them. The routers carry the host frames in a VXLAN tunnel.</p>
+
+  <h3><span class="num">1</span>Description</h3>
+  <p>The hosts use the network 30.1.1.0/24. This is the <b>overlay</b>.</p>
+  <p>The routers use the network 10.1.1.0/24 on <code>eth0</code>. This is the <b>underlay</b>. A switch connects the two routers.</p>
+  <p>Each router has three parts: <code>eth0</code> (underlay), <code>vxlan10</code> (the tunnel, VNI 10, UDP port 4789) and <code>br0</code> (a bridge).</p>
+  <p>The bridge <code>br0</code> joins <code>eth1</code> (the host port) and <code>vxlan10</code>. Thus the host and the tunnel are on one segment.</p>
+  <p>There are two modes. Only the tunnel command in the router file is different. Some comments are also different.</p>
+  <table>
+    <tr><th>Mode</th><th>Files</th><th>Tunnel line</th><th>Result</th></tr>
+    <tr><td>Static</td><td><code>routeur_pzinurov-N_s</code></td><td><code>local 10.1.1.1 remote 10.1.1.2</code> (routeur_pzinurov-1; routeur_pzinurov-2 has the opposite addresses)</td><td>You write the peer by hand.</td></tr>
+    <tr><td>Multicast</td><td><code>routeur_pzinurov-N_g</code></td><td><code>group 239.1.1.1</code></td><td>Each router joins the group. A new router only joins the group. No peer list is necessary.</td></tr>
+  </table>
+  <p>The ready-made project <code>P2</code> uses static mode. The ready-made project <code>P2-multicast</code> uses multicast mode.</p>
+  <p>In the two modes, the routers learn MAC addresses from the traffic in the tunnel. This is "flood and learn". The FRR daemons do no work in P2.</p>
+  <p class="ko">호스트 입장에선 그냥 같은 스위치에 꽂힌 30.1.1.0/24. 실제로는 라우터가 L2 프레임을 UDP(4789)로 감싸 10.1.1.0/24 위로 보냅니다. static/multicast의 차이는 터널 생성 명령 하나뿐입니다: <code>local … remote …</code> 대신 <code>group 239.1.1.1</code>.</p>
+
+  <h3><span class="num">2</span>Topology and files</h3>
+  <p>Click a node. Select the mode. Click a line of the file to read its explanation. An orange mark shows the line that is different between the modes.</p>
+  <div class="grid2">
+    <div><svg class="topo" id="topo-p2" viewBox="0 0 800 360"></svg></div>
+    <div class="card">
+      <div class="tabs2"><button class="btn on" data-mode="s">Static (_s)</button><button class="btn" data-mode="g">Multicast (_g)</button></div>
+      <div class="tabs2" id="files-p2"></div>
+      <div class="file" id="file-p2"></div><div class="expl" id="expl-p2"></div>
+    </div>
+  </div>
+
+  <h3><span class="num">3</span>Procedure — build P2 by hand</h3>
+  <ol class="proc" data-key="p2">
+    <li>Select <i>File → New blank project</i>. Use the name <code>my-P2</code>.</li>
+    <li>Add 2 × badass host, 2 × badass router and 1 × Ethernet switch.</li>
+    <li>Change the names to <code>host_pzinurov-1</code>, <code>host_pzinurov-2</code>, <code>routeur_pzinurov-1</code>, <code>routeur_pzinurov-2</code>, <code>Switch_pzinurov</code>.</li>
+    <li>Connect host_pzinurov-1 eth1 to routeur_pzinurov-1 eth1.</li>
+    <li>Connect routeur_pzinurov-1 eth0 to Switch_pzinurov Ethernet0.</li>
+    <li>Connect routeur_pzinurov-2 eth0 to Switch_pzinurov Ethernet1.</li>
+    <li>Connect host_pzinurov-2 eth1 to routeur_pzinurov-2 eth1.</li>
+    <li>Start all nodes.</li>
+    <li>Static mode: paste each host file and each <code>_s</code> router file into the console of its node.</li>
+    <li>Do the checks in step 5. Capture the link routeur_pzinurov-1 ↔ Switch_pzinurov in Wireshark.</li>
+    <li>Multicast mode: stop all nodes and start them again. This removes the network setup.</li>
+    <li>Paste each host file and each <code>_g</code> router file. Do the checks again.</li>
+    <li>Stop all nodes. Export to <code>/badass/P2/P2.gns3project</code>.</li>
+  </ol>
+  <div class="caution"><b>CAUTION:</b> A node file is for a node that has just started. If you paste a file two times, a command fails ("File exists"). Because of <code>set -e</code>, the console shell can stop. To start again, stop and start the node.</div>
+
+  <h3><span class="num">4</span>Packet walk</h3>
+  <p>Select a scenario. Use <b>Next</b> or the arrow keys <kbd>←</kbd> <kbd>→</kbd>. The diagram shows the active node. The stack shows the headers at that point.</p>
+  <div class="card">
+    <div class="tabs2" id="walksel-p2"></div>
+    <div class="walknav"><button class="btn" data-walk="p2" data-d="-1">◀ Back</button><button class="btn" data-walk="p2" data-d="1">Next ▶</button><span class="pos" id="pos-p2"></span></div>
+    <div class="walktext" id="text-p2"></div>
+    <div class="stack" id="stack-p2"></div>
+  </div>
+  <div class="note"><b>NOTE:</b> VXLAN adds 50 bytes: outer Ethernet 14, outer IPv4 20, UDP 8, VXLAN 8.</div>
+
+  <h3><span class="num">5</span>Verification</h3>
+  <table>
+    <tr><th>Node</th><th>Command</th><th>Expected result</th></tr>
+    <tr><td>host_pzinurov-1</td><td><code>ping 30.1.1.2</code></td><td>Replies.</td></tr>
+    <tr><td>routeur_pzinurov-1</td><td><code>ip -d link show vxlan10</code></td><td>static: <code>vxlan id 10 remote 10.1.1.2 local 10.1.1.1 dev eth0 … dstport 4789</code><br>multicast: <code>vxlan id 10 group 239.1.1.1 dev eth0 … dstport 4789</code></td></tr>
+    <tr><td>routeur_pzinurov-1</td><td><code>brctl showmacs br0</code></td><td>The MAC of host_pzinurov-2 on the tunnel port, "is local?" = no</td></tr>
+    <tr><td>routeur_pzinurov-1</td><td><code>ip maddr show dev eth0</code></td><td>multicast: 239.1.1.1 is in the list</td></tr>
+  </table>
+  <p><code>make test P=p2</code> reads the mode from <code>vxlan10</code>. Then it does these checks:</p>
+  <ul>
+    <li>Each <code>vxlan10</code> has VNI 10 and the correct peer or group.</li>
+    <li>Each <code>br0</code> contains <code>vxlan10</code> and <code>eth1</code>.</li>
+    <li>Each host can ping the other host.</li>
+    <li>Each router learned the remote host MAC on <code>vxlan10</code> (<code>bridge fdb show dev vxlan10</code>).</li>
+  </ul>
+
+  <h3><span class="num">6</span>Test your knowledge</h3>
+  <div class="quiz" id="quiz-p2"></div>
+</section>
+
+<!-- ================================================================ P3 -->
+<section class="part" id="p3">
+  <h2>P3 — BGP EVPN in a small data centre</h2>
+  <p class="lead">The same VXLAN as P2, on three leaves. No router floods to find MACs. No router has a peer list written by hand.</p>
+
+  <h3><span class="num">1</span>Description</h3>
+  <p>The network has two layers.</p>
+  <p><b>Underlay — OSPF area 0.</b> OSPF makes each loopback (1.1.1.1 to 1.1.1.4) reachable from each router. The tunnels go from loopback to loopback.</p>
+  <p><b>Overlay — BGP EVPN, AS 1.</b> Each leaf has one BGP session. The session goes to the spine, <code>routeur_pzinurov-1</code>. The spine is a <b>route reflector</b>.</p>
+  <p>Usually, an iBGP router does not send a route from one iBGP peer to a different iBGP peer. A route reflector can do this. Thus a full mesh of sessions is not necessary.</p>
+  <p>The spine accepts leaves automatically with <code>bgp listen range 1.1.1.0/24</code>. You do not change the spine when you add a leaf.</p>
+  <p>A leaf sends two types of EVPN route:</p>
+  <table>
+    <tr><th>Type</th><th>Meaning</th><th>When the leaf sends it</th><th>What the other leaves do with it</th></tr>
+    <tr><td><b>3</b> (Inclusive Multicast)</td><td>"I am a VTEP for VNI 10."</td><td>When <code>vxlan10</code> exists</td><td>They add this VTEP to the list for broadcast traffic.</td></tr>
+    <tr><td><b>2</b> (MAC/IP)</td><td>"MAC xx:xx is behind me."</td><td>When a host sends a frame on <code>br0</code></td><td>They add a forwarding entry: this MAC → this VTEP.</td></tr>
+  </table>
+  <p>The tunnel has the option <code>nolearning</code>. The leaf does not learn MACs from the tunnel traffic. BGP gives the MACs.</p>
+  <p>The spine has no VXLAN and no host. It routes the tunnel packets between the leaves. It never sees a host frame without the VXLAN header.</p>
+  <p class="ko">P2와 데이터 플레인(vxlan10+br0)은 같고, "누가 어디 있는지" 알아내는 방법만 바뀝니다. OSPF = 루프백끼리 연결(언더레이), BGP EVPN = 어떤 MAC이 어떤 VTEP 뒤에 있는지 광고(컨트롤 플레인). type 3은 BUM 전달 대상 목록, type 2는 MAC 위치.</p>
+
+  <h3><span class="num">2</span>Topology and files</h3>
+  <p>Click a node. Then click a line of the file to read its explanation.</p>
+  <div class="grid2">
+    <div>
+      <svg class="topo" id="topo-p3" viewBox="0 0 800 385"></svg>
+      <table style="margin-top:.8rem">
+        <tr><th>Node</th><th>Loopback</th><th>Link to spine</th><th>Host port</th><th>Host</th></tr>
+        <tr><td>routeur_pzinurov-1 (RR)</td><td>1.1.1.1/32</td><td>eth0 10.1.1.1 · eth1 10.1.1.5 · eth2 10.1.1.9</td><td>—</td><td>—</td></tr>
+        <tr><td>routeur_pzinurov-2</td><td>1.1.1.2/32</td><td>eth0 10.1.1.2/30</td><td>eth1</td><td>host_pzinurov-1 20.1.1.1 (eth1)</td></tr>
+        <tr><td>routeur_pzinurov-3</td><td>1.1.1.3/32</td><td>eth1 10.1.1.6/30</td><td>eth0</td><td>host_pzinurov-2 20.1.1.2 (eth0)</td></tr>
+        <tr><td>routeur_pzinurov-4</td><td>1.1.1.4/32</td><td>eth2 10.1.1.10/30</td><td>eth0</td><td>host_pzinurov-3 20.1.1.3 (eth0)</td></tr>
+      </table>
+    </div>
+    <div class="card"><div class="tabs2" id="files-p3"></div><div class="file" id="file-p3"></div><div class="expl" id="expl-p3"></div></div>
+  </div>
+
+  <h3><span class="num">3</span>Procedure — build P3 in the order of the subject</h3>
+  <ol class="proc" data-key="p3">
+    <li>Select <i>File → New blank project</i>. Use the name <code>my-P3</code>.</li>
+    <li>Add 4 × badass router and 3 × badass host. Change the names to <code>routeur_pzinurov-1</code>…<code>-4</code> and <code>host_pzinurov-1</code>…<code>-3</code>.</li>
+    <li>Connect routeur_pzinurov-1 eth0 to routeur_pzinurov-2 eth0.</li>
+    <li>Connect routeur_pzinurov-1 eth1 to routeur_pzinurov-3 eth1.</li>
+    <li>Connect routeur_pzinurov-1 eth2 to routeur_pzinurov-4 eth2.</li>
+    <li>Connect routeur_pzinurov-2 eth1 to host_pzinurov-1 eth1.</li>
+    <li>Connect routeur_pzinurov-3 eth0 to host_pzinurov-2 eth0.</li>
+    <li>Connect routeur_pzinurov-4 eth0 to host_pzinurov-3 eth0.</li>
+    <li>Start only the four routers. Paste the file of each router.</li>
+    <li>Wait some seconds for OSPF and then BGP.</li>
+    <li>On a leaf, run <code>vtysh -c "show bgp l2vpn evpn"</code>. Make sure that there are three type 3 routes and no type 2 route.</li>
+    <li>Start host_pzinurov-1. Paste its file.</li>
+    <li>On host_pzinurov-1, run <code>ping -c 1 20.1.1.2</code>. The ping can fail because host_pzinurov-2 is stopped. The ARP request is the frame that the leaf learns from.</li>
+    <li>Make sure that a type 2 route with the MAC of host_pzinurov-1 is on each leaf.</li>
+    <li>Do steps 12 to 14 for host_pzinurov-2 and host_pzinurov-3. In step 13, ping 20.1.1.1.</li>
+    <li>Ping between the hosts.</li>
+    <li>Stop all nodes. Export to <code>/badass/P3/P3.gns3project</code>.</li>
+  </ol>
+  <div class="note"><b>NOTE:</b> A type 2 route can come only after the host sends a frame. A host that is silent has no type 2 route. A ping makes the host send frames.</div>
+
+  <h3><span class="num">4</span>Control plane and data plane, step by step</h3>
+  <p>Select a scenario. Use <b>Next</b> or the arrow keys <kbd>←</kbd> <kbd>→</kbd>.</p>
+  <div class="card">
+    <div class="tabs2" id="walksel-p3"></div>
+    <div class="walknav"><button class="btn" data-walk="p3" data-d="-1">◀ Back</button><button class="btn" data-walk="p3" data-d="1">Next ▶</button><span class="pos" id="pos-p3"></span></div>
+    <div class="walktext" id="text-p3"></div>
+    <div class="stack" id="stack-p3"></div>
+  </div>
+
+  <h3><span class="num">5</span>Verification</h3>
+  <table>
+    <tr><th>Node</th><th>Command</th><th>Expected result</th></tr>
+    <tr><td>routeur_pzinurov-4</td><td><code>vtysh -c "show ip route"</code></td><td>The loopbacks of the other routers from OSPF, for example <code>O&gt;* 1.1.1.1/32 [110/10000] via 10.1.1.9, eth2</code></td></tr>
+    <tr><td>routeur_pzinurov-4</td><td><code>vtysh -c "show bgp summary"</code></td><td>One session to 1.1.1.1, AS 1</td></tr>
+    <tr><td>routeur_pzinurov-1</td><td><code>vtysh -c "show bgp l2vpn evpn summary"</code></td><td>Three leaves (1.1.1.2, 1.1.1.3, 1.1.1.4)</td></tr>
+    <tr><td>routeur_pzinurov-2</td><td><code>vtysh -c "show bgp l2vpn evpn"</code></td><td><code>[3]:[0]:[32]:[1.1.1.x]</code> for each VTEP; <code>[2]:[0]:[48]:[mac]</code> for each host MAC</td></tr>
+    <tr><td>routeur_pzinurov-4</td><td><code>vtysh -c "show evpn vni"</code></td><td>VNI 10 on vxlan10, 2 remote VTEPs</td></tr>
+    <tr><td>routeur_pzinurov-4</td><td><code>vtysh -c "show evpn mac vni 10"</code></td><td>Each MAC: local, or the remote VTEP</td></tr>
+    <tr><td>host_pzinurov-1</td><td><code>ping 20.1.1.2</code>, <code>ping 20.1.1.3</code></td><td>Replies.</td></tr>
+  </table>
+  <p><code>make test P=p3</code> does these checks:</p>
+  <ul>
+    <li>The spine has 3 OSPF neighbours in the Full state.</li>
+    <li>The spine has 3 BGP sessions in the Established state.</li>
+    <li>Each leaf has at least 3 type 3 routes from addresses in 1.1.1.2 to 1.1.1.4. The test counts the routes. It does not check each VTEP separately.</li>
+    <li>Each host can ping each of the other two hosts (six pings).</li>
+    <li>The spine has a type 2 route for the MAC of each host.</li>
+  </ul>
+  <p>Each OSPF, BGP and type 3 check waits a maximum of 60 seconds. Thus the full test can take more than 60 seconds.</p>
+  <div class="note"><b>NOTE:</b> In Wireshark, the tunnel ends are the loopbacks (1.1.1.2 → 1.1.1.3). The screenshot of the subject shows interface addresses. A loopback does not go down with one interface. In a network with two paths, the tunnel stays up when one link fails, because OSPF finds the other path. In this lab, each leaf has only one link to the spine.</div>
+
+  <h3><span class="num">6</span>Test your knowledge</h3>
+  <div class="quiz" id="quiz-p3"></div>
+</section>
+</main>
+
+<script>
+/* =================================================================== data */
+const F = {}; // files: name -> [[line, explanation|null], ...]   null = comment line, no click
+
+F["P1/host/Dockerfile"] = [
+ ["# Image 1 - the end device", null],
+ ["FROM alpine:3.22", "The image starts from Alpine 3.22. Alpine uses busybox. Thus sh, ip, ping and ifconfig are available. The subject asks for busybox or an equivalent."],
+ ['CMD ["/bin/sh"]', "The main process is a shell. The GNS3 console connects to this shell. The image configures no IP address."]
+];
+F["P1/router/Dockerfile"] = [
+ ["# Image 2 - the router", null],
+ ["FROM quay.io/frrouting/frr:10.5.5", "The image starts from the official FRRouting image, version 10.5.5. It is Alpine, so busybox is available. It contains zebra, the routing manager of the subject."],
+ ["RUN sed -i -e 's/^bgpd=no/bgpd=yes/' \\", "This command changes /etc/frr/daemons. It sets bgpd to yes. Then watchfrr starts bgpd."],
+ ["           -e 's/^ospfd=no/ospfd=yes/' \\", "This part sets ospfd to yes."],
+ ["           -e 's/^isisd=no/isisd=yes/' /etc/frr/daemons \\", "This part sets isisd to yes. The subject asks for BGP, OSPF and IS-IS."],
+ [" && echo 'service integrated-vtysh-config' > /etc/frr/vtysh.conf", "All daemons use one file, /etc/frr/frr.conf. Thus 'write memory' in vtysh saves the configuration of all daemons in one file."],
+ ["RUN apk add --no-cache tcpdump", "This command installs tcpdump. You can use it to see the VXLAN packets inside a router in P2 and P3."],
+ ['CMD ["sh", "-c", "/usr/lib/frr/frrinit.sh start >/dev/null && exec sh"]', "frrinit.sh starts watchfrr in the background. watchfrr starts each enabled daemon and starts it again if it stops. Then 'exec sh' makes a shell the main process. The default main process (watchfrr) ignores console input. With a shell, the console of a router operates like the console of a host."]
+];
+F["P1/routeur_pzinurov"] = [
+ ["# routeur_pzinurov - the router of part 1", null],
+ ["set -e", "If one command fails, the script stops. Thus a half configuration does not continue silently."],
+ ["vtysh <<'VTY'", "vtysh is the FRR shell. The lines until VTY go to vtysh as input."],
+ ["configure terminal", "This command starts the configuration mode."],
+ ["router bgp 65001", "This command makes a BGP instance with AS number 65001. bgpd is now 'configured'."],
+ [" bgp router-id 1.1.1.254", "The router ID is a 32-bit name inside BGP. It is not an interface address. Thus 'no IP address' stays correct."],
+ ["exit", "This command goes back one level."],
+ ["router ospf", "This command makes an OSPF instance. No network statement is given, so OSPF sends nothing."],
+ [" ospf router-id 1.1.1.254", "This is the OSPF name of the router. It is not an address."],
+ ["exit", "This command goes back one level."],
+ ["router isis 1", "This command makes an IS-IS instance with the tag 1."],
+ [" net 49.0001.0000.0000.0254.00", "The NET is the IS-IS name of the router. 49 = private address type. 0001 = area. 0000.0000.0254 = system ID. 00 = NSEL, always 00 for a router."],
+ ["exit", "This command goes back one level."],
+ ["end", "This command stops the configuration mode."],
+ ["write memory", "This command saves the configuration to /etc/frr/frr.conf."],
+ ["VTY", "This line closes the vtysh input."]
+];
+
+const hostFile = (name, mine, ip, dev, peer) => [
+ [`# ${name} - end device of part 2`, null],
+ [`#     ${name} ${dev} ---- ${peer}`, null],
+ ["set -e", "If one command fails, the script stops."],
+ [`ip addr add ${ip}/24 dev ${dev}`, `This command gives the address ${ip} to ${dev}. The host is on a flat network. It does not know about the VXLAN tunnel.`],
+ [`ip link set ${dev} up`, `This command sets ${dev} to up. The host can now send frames. ${mine}`]
+];
+F["P2/host_pzinurov-1"] = hostFile("host_pzinurov-1","", "30.1.1.1","eth1","eth1 routeur_pzinurov-1");
+F["P2/host_pzinurov-2"] = hostFile("host_pzinurov-2","", "30.1.1.2","eth1","eth1 routeur_pzinurov-2");
+
+function p2router(n, mode){
+  const me = n===1 ? "10.1.1.1" : "10.1.1.2", peer = n===1 ? "10.1.1.2" : "10.1.1.1";
+  const tunnel = mode==="s"
+   ? [`ip link add vxlan10 type vxlan id 10 dev eth0 local ${me} remote ${peer} dstport 4789`,
+      `This command makes the tunnel interface vxlan10. id 10 = VNI 10. dev eth0 = send on the underlay. local ${me} = the source address. remote ${peer} = the other end, written by hand. dstport 4789 = the IANA VXLAN UDP port. STATIC mode: each frame for an unknown MAC goes to ${peer}.`, "diff"]
+   : ["ip link add vxlan10 type vxlan id 10 dev eth0 group 239.1.1.1 dstport 4789",
+      "This command makes the tunnel interface vxlan10 with VNI 10. group 239.1.1.1 = the router joins this IP multicast group on eth0. Broadcast and unknown frames go to the group. MULTICAST mode: there is no peer list. A third router only joins the same group.", "diff"];
+  return [
+   [`# routeur_pzinurov-${n} - VTEP of part 2, ${mode==="s"?"STATIC":"MULTICAST"} mode`, null],
+   ["set -e", "If one command fails, the script stops."],
+   ["# underlay address", null],
+   [`ip addr add ${me}/24 dev eth0`, `This command gives the underlay address ${me} to eth0. eth0 connects to Switch_pzinurov. The tunnel packets use this network.`],
+   ["ip link set eth0 up", "This command sets eth0 to up."],
+   [mode==="s"?"# the tunnel, pointed at the other router":"# the tunnel, joined to multicast group 239.1.1.1", null],
+   tunnel,
+   ["ip link set vxlan10 up", "This command sets the tunnel to up."],
+   ["# the bridge, with the tunnel and the host's port in it", null],
+   ["ip link add br0 type bridge", "This command makes a Linux bridge, br0. A bridge is a software switch. It learns MAC addresses on its ports."],
+   ["ip link set br0 up", "This command sets the bridge to up."],
+   ["ip link set vxlan10 master br0", "This command puts the tunnel into the bridge as a port. A frame for a remote MAC goes into the tunnel."],
+   ["ip link set eth1 master br0", "This command puts the host port into the bridge. Now the host and the tunnel are on one Ethernet segment."],
+   ["ip link set eth1 up", "This command sets eth1 to up. The host can now send frames to the bridge."]
+  ];
+}
+
+const p3host = (n, ip, dev, leaf) => [
+ [`# host_pzinurov-${n} - end device of part 3, plugged into ${leaf}`, null],
+ [`#     ${leaf} ---- ${dev} host_pzinurov-${n}`, null],
+ ["set -e", "If one command fails, the script stops."],
+ [`ip addr add ${ip}/24 dev ${dev}`, `This command gives ${ip} to ${dev}. All three hosts are on 20.1.1.0/24. They are on one segment through the VXLAN.`],
+ [`ip link set ${dev} up`, `This command sets ${dev} to up. When this host sends a frame, ${leaf} learns its MAC on br0. Then ${leaf} sends a type 2 route for this MAC.`]
+];
+F["P3/host_pzinurov-1"] = p3host(1,"20.1.1.1","eth1","routeur_pzinurov-2");
+F["P3/host_pzinurov-2"] = p3host(2,"20.1.1.2","eth0","routeur_pzinurov-3");
+F["P3/host_pzinurov-3"] = p3host(3,"20.1.1.3","eth0","routeur_pzinurov-4");
+
+F["P3/routeur_pzinurov-1"] = [
+ ["# routeur_pzinurov-1 - spine and BGP route reflector of part 3", null],
+ ["set -e", "If one command fails, the script stops."],
+ ["ip addr add 1.1.1.1/32 dev lo", "This command gives the loopback address 1.1.1.1/32. The loopback is the BGP address of the spine. It does not go down when a link goes down."],
+ ["ip addr add 10.1.1.1/30 dev eth0", "Link to routeur_pzinurov-2. A /30 has two usable addresses: .1 and .2."],
+ ["ip addr add 10.1.1.5/30 dev eth1", "Link to routeur_pzinurov-3 (10.1.1.4/30: .5 and .6)."],
+ ["ip addr add 10.1.1.9/30 dev eth2", "Link to routeur_pzinurov-4 (10.1.1.8/30: .9 and .10)."],
+ ["ip link set eth0 up", "This command sets eth0 to up."],
+ ["ip link set eth1 up", "This command sets eth1 to up."],
+ ["ip link set eth2 up", "This command sets eth2 to up."],
+ ["vtysh <<'VTY'", "The lines until VTY go to the FRR shell."],
+ ["configure terminal", "This command starts the configuration mode."],
+ ["ip forwarding", "This command lets the router forward IP packets between interfaces. The spine carries the tunnel packets from one leaf to a different leaf."],
+ ["interface eth0", "The next line applies to eth0."],
+ [" ip ospf network point-to-point", "OSPF uses the point-to-point type on this link. A link with two routers needs no designated router (DR). Thus OSPF does not wait 40 seconds for a DR election."],
+ ["exit", "This command goes back one level."],
+ ["interface eth1", "The next line applies to eth1."],
+ [" ip ospf network point-to-point", "Point-to-point type, for the same reason as eth0."],
+ ["exit", "This command goes back one level."],
+ ["interface eth2", "The next line applies to eth2."],
+ [" ip ospf network point-to-point", "Point-to-point type, for the same reason as eth0."],
+ ["exit", "This command goes back one level."],
+ ["router ospf", "This command starts OSPF."],
+ [" network 1.1.1.1/32 area 0", "OSPF announces the loopback 1.1.1.1 in area 0. The leaves can then reach the spine loopback."],
+ [" network 10.1.1.0/24 area 0", "OSPF runs on each interface in 10.1.1.0/24. This includes the three /30 links."],
+ ["exit", "This command goes back one level."],
+ ["router bgp 1", "This command starts BGP in AS 1. All routers are in AS 1, so all sessions are iBGP."],
+ [" neighbor LEAVES peer-group", "This command makes a peer group named LEAVES. One configuration applies to all leaves."],
+ [" neighbor LEAVES remote-as 1", "The peers in LEAVES are in AS 1 (iBGP)."],
+ [" bgp listen range 1.1.1.0/24 peer-group LEAVES", "The spine accepts a BGP session from each address in 1.1.1.0/24. The leaves start the sessions from their loopbacks. You do not change the spine when you add a leaf."],
+ [" address-family l2vpn evpn", "The next lines apply to EVPN routes (address family L2VPN EVPN)."],
+ ["  neighbor LEAVES activate", "This command enables EVPN routes on the sessions to the leaves."],
+ ["  neighbor LEAVES route-reflector-client", "The leaves are route reflector clients. The spine sends the EVPN routes of one leaf to the other leaves. Usual iBGP does not do this. The spine does not change the next hop. The next hop stays the loopback of the leaf that made the route."],
+ [" exit-address-family", "This command closes the address family."],
+ ["exit", "This command goes back one level."],
+ ["end", "This command stops the configuration mode."],
+ ["write memory", "This command saves the configuration."],
+ ["VTY", "This line closes the vtysh input."]
+];
+
+function p3leaf(n, up, upIp, upNet, hostDev, host){
+  const lo = "1.1.1."+n;
+  return [
+   [`# routeur_pzinurov-${n} - leaf / VTEP of part 3`, null],
+   ["set -e", "If one command fails, the script stops."],
+   [`ip addr add ${lo}/32 dev lo`, `This command gives the loopback ${lo}/32. This address is the VTEP address and the BGP source address of this leaf.`],
+   [`ip addr add ${upIp}/30 dev ${up}`, `This is the link to the spine on ${up}. The spine has the other address of ${upNet}.`],
+   [`ip link set ${up} up`, `This command sets ${up} to up.`],
+   ["# the tunnel and the bridge", null],
+   [`ip link add vxlan10 type vxlan id 10 local ${lo} dstport 4789 nolearning`, `This command makes vxlan10 with VNI 10. local ${lo} = the tunnel starts at the loopback. OSPF makes the loopback reachable. There is no remote and no group: BGP EVPN gives the remote VTEPs. nolearning = the leaf does not learn MACs from tunnel traffic. BGP gives the MACs.`, "diff"],
+   ["ip link set vxlan10 up", "This command sets the tunnel to up. FRR (zebra) now sees VNI 10. bgpd then sends a type 3 route for this VTEP."],
+   ["ip link add br0 type bridge", "This command makes the bridge br0, the same as in P2."],
+   ["ip link set br0 up", "This command sets the bridge to up."],
+   ["ip link set vxlan10 master br0", "This command puts the tunnel into the bridge."],
+   [`ip link set ${hostDev} master br0`, `This command puts the host port ${hostDev} into the bridge. ${host} is on this port.`],
+   [`ip link set ${hostDev} up`, `This command sets ${hostDev} to up. When the host sends a frame, br0 learns the MAC. Then zebra tells bgpd. bgpd sends a type 2 route.`],
+   ["vtysh <<'VTY'", "The lines until VTY go to the FRR shell."],
+   ["configure terminal", "This command starts the configuration mode."],
+   [`interface ${up}`, `The next line applies to ${up}.`],
+   [" ip ospf network point-to-point", "Point-to-point type: no DR election, no 40-second wait."],
+   ["exit", "This command goes back one level."],
+   ["router ospf", "This command starts OSPF."],
+   [` network ${lo}/32 area 0`, `OSPF announces the loopback ${lo}. The other leaves can then send tunnel packets to ${lo}.`],
+   [` network ${upNet} area 0`, `OSPF runs on the link to the spine.`],
+   ["exit", "This command goes back one level."],
+   ["router bgp 1", "This command starts BGP in AS 1."],
+   [" neighbor 1.1.1.1 remote-as 1", "The only BGP peer is the spine loopback, 1.1.1.1, in AS 1. The leaf does not peer with the other leaves."],
+   [" neighbor 1.1.1.1 update-source lo", `The session starts from the loopback ${lo}. The spine accepts it because ${lo} is in 1.1.1.0/24 (listen range). The session needs OSPF first, because OSPF makes 1.1.1.1 reachable.`],
+   [" address-family l2vpn evpn", "The next lines apply to EVPN routes."],
+   ["  neighbor 1.1.1.1 activate", "This command enables EVPN routes on the session to the spine."],
+   ["  advertise-all-vni", "This command announces each VNI on this router (vxlan10 → VNI 10) with a type 3 route. It also announces each local MAC on that VNI with a type 2 route. It also installs the remote routes into the Linux bridge and tunnel."],
+   [" exit-address-family", "This command closes the address family."],
+   ["exit", "This command goes back one level."],
+   ["end", "This command stops the configuration mode."],
+   ["write memory", "This command saves the configuration."],
+   ["VTY", "This line closes the vtysh input."]
+  ];
+}
+F["P3/routeur_pzinurov-2"] = p3leaf(2,"eth0","10.1.1.2","10.1.1.0/30","eth1","host_pzinurov-1");
+F["P3/routeur_pzinurov-3"] = p3leaf(3,"eth1","10.1.1.6","10.1.1.4/30","eth0","host_pzinurov-2");
+F["P3/routeur_pzinurov-4"] = p3leaf(4,"eth2","10.1.1.10","10.1.1.8/30","eth0","host_pzinurov-3");
+
+/* =================================================================== topologies */
+const TOPO = {
+ p1:{nodes:{
+   "host_pzinurov-1":{x:150,y:120,t:"host",sub:"no IP · /bin/sh",files:["P1/host/Dockerfile"]},
+   "routeur_pzinurov":{x:430,y:120,t:"router",sub:"zebra bgpd ospfd isisd",files:["P1/router/Dockerfile","P1/routeur_pzinurov"]}},
+  links:[], extra:`<text class="lbl" x="300" y="230" text-anchor="middle">P1 has no links. Each node only shows that its image works.</text>`},
+ p2:{nodes:{
+   "Switch_pzinurov":{x:400,y:55,t:"switch",sub:"underlay 10.1.1.0/24",files:[]},
+   "routeur_pzinurov-1":{x:200,y:170,t:"router",sub:"eth0 10.1.1.1",files:["r1"]},
+   "routeur_pzinurov-2":{x:600,y:170,t:"router",sub:"eth0 10.1.1.2",files:["r2"]},
+   "host_pzinurov-1":{x:110,y:300,t:"host",sub:"eth1 30.1.1.1",files:["P2/host_pzinurov-1"]},
+   "host_pzinurov-2":{x:690,y:300,t:"host",sub:"eth1 30.1.1.2",files:["P2/host_pzinurov-2"]}},
+  links:[["routeur_pzinurov-1","Switch_pzinurov","eth0","e0"],["routeur_pzinurov-2","Switch_pzinurov","eth0","e1"],
+         ["host_pzinurov-1","routeur_pzinurov-1","eth1","eth1"],["host_pzinurov-2","routeur_pzinurov-2","eth1","eth1"]],
+  tunnel:[["routeur_pzinurov-1","routeur_pzinurov-2","vxlan10 · VNI 10 · UDP 4789"]]},
+ p3:{nodes:{
+   "routeur_pzinurov-1":{x:400,y:55,t:"router",sub:"spine · RR · lo 1.1.1.1",files:["P3/routeur_pzinurov-1"]},
+   "routeur_pzinurov-2":{x:160,y:190,t:"router",sub:"leaf · lo 1.1.1.2",files:["P3/routeur_pzinurov-2"]},
+   "routeur_pzinurov-3":{x:400,y:190,t:"router",sub:"leaf · lo 1.1.1.3",files:["P3/routeur_pzinurov-3"]},
+   "routeur_pzinurov-4":{x:640,y:190,t:"router",sub:"leaf · lo 1.1.1.4",files:["P3/routeur_pzinurov-4"]},
+   "host_pzinurov-1":{x:160,y:325,t:"host",sub:"20.1.1.1",files:["P3/host_pzinurov-1"]},
+   "host_pzinurov-2":{x:400,y:325,t:"host",sub:"20.1.1.2",files:["P3/host_pzinurov-2"]},
+   "host_pzinurov-3":{x:640,y:325,t:"host",sub:"20.1.1.3",files:["P3/host_pzinurov-3"]}},
+  links:[["routeur_pzinurov-1","routeur_pzinurov-2","eth0 .1","eth0 .2"],["routeur_pzinurov-1","routeur_pzinurov-3","eth1 .5","eth1 .6"],
+         ["routeur_pzinurov-1","routeur_pzinurov-4","eth2 .9","eth2 .10"],["routeur_pzinurov-2","host_pzinurov-1","eth1","eth1"],
+         ["routeur_pzinurov-3","host_pzinurov-2","eth0","eth0"],["routeur_pzinurov-4","host_pzinurov-3","eth0","eth0"]],
+  tunnel:[["routeur_pzinurov-2","routeur_pzinurov-3",""],["routeur_pzinurov-3","routeur_pzinurov-4",""],["routeur_pzinurov-2","routeur_pzinurov-4",""]],
+  extra:`<rect class="zone" x="40" y="150" width="720" height="80" rx="8" stroke="#2d6fb3"/><text class="lbl" x="50" y="145" fill="#2d6fb3">Leafs (VTEPs)</text>
+         <ellipse class="zone" cx="400" cy="125" rx="375" ry="120" stroke="#c0392b"/><text class="lbl" x="575" y="30" fill="#c0392b">OSPF area 0 · Lo + BGP AS 1</text>
+         <text class="lbl" x="20" y="375" fill="#0b5d4b">dashed green = VXLAN VNI 10, loopback to loopback (logical, carried through the spine)</text>`}
+};
+
+const svgNS = "http://www.w3.org/2000/svg";
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const short = n => n.replace("routeur_pzinurov","R").replace("host_pzinurov","H").replace("Switch_pzinurov","SW");
+
+function drawTopo(part){
+  const T = TOPO[part], svg = document.getElementById("topo-"+part);
+  let h = T.extra || "";
+  for (const [a,b,pa,pb] of T.links){
+    const A=T.nodes[a],B=T.nodes[b];
+    h += `<line class="link" data-l="${a}|${b}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+    const lx=(f)=>A.x+(B.x-A.x)*f, ly=(f)=>A.y+(B.y-A.y)*f;
+    h += `<text class="lbl" x="${lx(.28)+6}" y="${ly(.28)}">${pa}</text><text class="lbl" x="${lx(.72)+6}" y="${ly(.72)}">${pb}</text>`;
+  }
+  for (const [a,b,label] of (T.tunnel||[])){
+    const A=T.nodes[a],B=T.nodes[b], my = part==="p2" ? A.y+70 : (Math.abs(B.x-A.x)>300 ? 330 : 290) - 40;
+    h += `<path class="tun" data-t="${a}|${b}" d="M${A.x},${A.y+24} Q${(A.x+B.x)/2},${my+40} ${B.x},${B.y+24}"/>`;
+    if (label) h += `<text class="lbl" x="${(A.x+B.x)/2}" y="${my+32}" text-anchor="middle" fill="#0b5d4b">${label}</text>`;
+  }
+  for (const [n,N] of Object.entries(T.nodes)){
+    h += `<g class="node ${N.t}" data-n="${n}" tabindex="0" role="button" aria-label="${n}">
+      <rect x="${N.x-88}" y="${N.y-24}" width="176" height="48" rx="${N.t==="router"?22:5}"/>
+      <text x="${N.x}" y="${N.y-4}">${n}</text><text class="sub" x="${N.x}" y="${N.y+14}">${N.sub}</text></g>`;
+  }
+  svg.innerHTML = h;
+  svg.querySelectorAll(".node").forEach(g=>{
+    const go=()=>selectNode(part,g.dataset.n);
+    g.addEventListener("click",go); g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
+  });
+}
+
+/* =================================================================== file viewer */
+const state = {p2mode:"s", sel:{}, file:{}};
+function resolve(part, f){
+  if (f==="r1") return "P2/routeur_pzinurov-1_"+state.p2mode;
+  if (f==="r2") return "P2/routeur_pzinurov-2_"+state.p2mode;
+  return f;
+}
+function getFile(name){
+  const m = name.match(/^P2\/routeur_pzinurov-(\d)_(s|g)$/);
+  return m ? p2router(+m[1], m[2]) : F[name];
+}
+function selectNode(part, n){
+  state.sel[part]=n;
+  document.querySelectorAll(`#topo-${part} .node`).forEach(g=>g.classList.toggle("sel",g.dataset.n===n));
+  const N = TOPO[part].nodes[n], box = document.getElementById("files-"+part);
+  if (!N.files.length){
+    box.innerHTML=""; document.getElementById("file-"+part).innerHTML="";
+    document.getElementById("expl-"+part).innerHTML = `<p class="t">${n}</p><p>This is the built-in GNS3 Ethernet switch. It has no file and no configuration. It connects the two router eth0 ports on one segment, 10.1.1.0/24.</p>`;
+    return;
+  }
+  const files = N.files.map(f=>resolve(part,f));
+  box.innerHTML = files.map((f,i)=>`<button class="btn${i===0?" on":""}" data-f="${f}">${f}</button>`).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{box.querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");showFile(part,b.dataset.f);});
+  showFile(part, files[0]);
+}
+function showFile(part, name){
+  state.file[part]=name;
+  const lines = getFile(name), el = document.getElementById("file-"+part);
+  el.innerHTML = lines.map((l,i)=>`<div class="${l[1]?"x":"c"}${l[2]==="diff"?" diff":""}" data-i="${i}">${esc(l[0])||" "}</div>`).join("");
+  const ex = document.getElementById("expl-"+part);
+  ex.innerHTML = `<p class="t">${esc(name)}</p><p>Click a line to read its explanation.</p>`;
+  el.querySelectorAll("div.x").forEach(d=>d.onclick=()=>{
+    el.querySelectorAll(".cur").forEach(c=>c.classList.remove("cur")); d.classList.add("cur");
+    const L = lines[+d.dataset.i];
+    ex.innerHTML = `<p class="t"><code>${esc(L[0].trim())}</code></p><p>${esc(L[1])}</p>`;
+  });
+}
+
+/* =================================================================== walks */
+const L = (cls,txt)=>({cls,txt});
+const WALKS = {
+ p1boot:{part:null, steps:[
+  {t:"GNS3 starts the container. The start command runs. (ready.py sets it: frrinit.sh start, then sh /config/routeur_pzinurov, then exec sh.)", s:[L("ctrl","container: routeur_pzinurov  —  image badass/router")]},
+  {t:"frrinit.sh starts watchfrr. watchfrr reads /etc/frr/daemons and starts each daemon with the value yes.", s:[L("ctrl","watchfrr"),L("ctrl","zebra   (always)   ·  mgmtd · staticd")]},
+  {t:"The sed line of the Dockerfile sets bgpd, ospfd and isisd to yes. Thus these three daemons start.", s:[L("ctrl","watchfrr"),L("ctrl","zebra · mgmtd · staticd"),L("inner","bgpd · ospfd · isisd   ← enabled by P1/router/Dockerfile")]},
+  {t:"The node file sends commands to vtysh. Each daemon gets an instance. bgpd and ospfd get a router ID. isisd gets a NET. No interface gets an address.", s:[L("ctrl","watchfrr"),L("ctrl","zebra · mgmtd · staticd"),L("inner","bgpd: router bgp 65001, router-id 1.1.1.254"),L("inner","ospfd: router ospf, router-id 1.1.1.254"),L("inner","isisd: router isis 1, net 49.0001.0000.0000.0254.00")]},
+  {t:"'write memory' saves the configuration in /etc/frr/frr.conf. Then 'exec sh' makes a shell the main process. The GNS3 console connects to this shell.", s:[L("outer","sh  ← main process (PID 1 work), GNS3 console"),L("ctrl","watchfrr · zebra · bgpd · ospfd · isisd (background)")]}
+ ]},
+ "p2-arp-s":{part:"p2", label:"Static: first ARP", steps:[
+  {n:["host_pzinurov-1"], t:"host_pzinurov-1 wants to ping 30.1.1.2. It does not know the MAC. It sends an ARP request to the broadcast MAC.", s:[L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 30.1.1.2? tell 30.1.1.1")]},
+  {n:["routeur_pzinurov-1"], l:["host_pzinurov-1|routeur_pzinurov-1"], t:"br0 on routeur_pzinurov-1 receives the frame on eth1. br0 learns: H1-MAC is on eth1. The destination is broadcast, so br0 floods it to all other ports. The only other port is vxlan10.", s:[L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 30.1.1.2?")]},
+  {n:["routeur_pzinurov-1"], t:"vxlan10 adds the VXLAN headers. STATIC mode: the outer destination is the remote that you wrote by hand, 10.1.1.2.", s:[L("outer","Eth  src R1-eth0  dst R2-eth0"),L("outer","IPv4 10.1.1.1 → 10.1.1.2"),L("outer","UDP  dst 4789"),L("vx new","VXLAN  VNI 10"),L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 30.1.1.2?")]},
+  {n:["Switch_pzinurov"], l:["routeur_pzinurov-1|Switch_pzinurov","routeur_pzinurov-2|Switch_pzinurov"], t:"The switch only sees the outer Ethernet header. It forwards the frame to routeur_pzinurov-2.", s:[L("outer","Eth  src R1-eth0  dst R2-eth0"),L("outer","IPv4 10.1.1.1 → 10.1.1.2"),L("outer","UDP  dst 4789"),L("vx","VXLAN  VNI 10"),L("inner","(inner frame: the switch does not read it)")]},
+  {n:["routeur_pzinurov-2"], t:"routeur_pzinurov-2 receives UDP 4789 with VNI 10. vxlan10 removes the outer headers. It learns: H1-MAC is behind 10.1.1.1. This is 'flood and learn'.", s:[L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 30.1.1.2?"),L("ctrl","fdb on vxlan10: H1-MAC → dst 10.1.1.1  (learned)")]},
+  {n:["host_pzinurov-2"], l:["host_pzinurov-2|routeur_pzinurov-2"], t:"br0 floods the frame to eth1. host_pzinurov-2 receives the ARP request. It sends an ARP reply directly to H1-MAC.", s:[L("inner","Eth  src H2-MAC  dst H1-MAC"),L("inner","ARP  30.1.1.2 is at H2-MAC")]},
+  {n:["routeur_pzinurov-2"], t:"br0 knows H1-MAC is on vxlan10. vxlan10 knows H1-MAC is behind 10.1.1.1. The reply goes back as unicast. Now each router knows the MAC of the remote host.", s:[L("outer","IPv4 10.1.1.2 → 10.1.1.1"),L("outer","UDP  dst 4789"),L("vx","VXLAN  VNI 10"),L("inner","Eth  src H2-MAC  dst H1-MAC"),L("inner","ARP reply")]}
+ ]},
+ "p2-arp-g":{part:"p2", label:"Multicast: first ARP", steps:[
+  {n:["routeur_pzinurov-1","routeur_pzinurov-2"], t:"When vxlan10 starts, each router joins the IP multicast group 239.1.1.1 on eth0. Use 'ip maddr show dev eth0' to see it.", s:[L("ctrl","R1 eth0: member of 239.1.1.1"),L("ctrl","R2 eth0: member of 239.1.1.1")]},
+  {n:["host_pzinurov-1"], t:"host_pzinurov-1 sends an ARP request to the broadcast MAC.", s:[L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 30.1.1.2?")]},
+  {n:["routeur_pzinurov-1"], l:["host_pzinurov-1|routeur_pzinurov-1"], t:"br0 floods it to vxlan10. MULTICAST mode: the outer destination is the group, 239.1.1.1. It is not a peer address.", s:[L("outer","Eth  dst 01:00:5e:01:01:01 (multicast MAC of 239.1.1.1)"),L("outer","IPv4 10.1.1.1 → 239.1.1.1"),L("outer","UDP  dst 4789"),L("vx new","VXLAN  VNI 10"),L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 30.1.1.2?")]},
+  {n:["Switch_pzinurov","routeur_pzinurov-2"], l:["routeur_pzinurov-1|Switch_pzinurov","routeur_pzinurov-2|Switch_pzinurov"], t:"The switch floods the multicast frame. Each member of the group receives it. A third router in the group also receives it.", s:[L("outer","IPv4 10.1.1.1 → 239.1.1.1"),L("outer","UDP  dst 4789"),L("vx","VXLAN  VNI 10"),L("inner","ARP request")]},
+  {n:["routeur_pzinurov-2","host_pzinurov-2"], l:["host_pzinurov-2|routeur_pzinurov-2"], t:"routeur_pzinurov-2 removes the headers. It learns: H1-MAC is behind the source 10.1.1.1. It gives the frame to host_pzinurov-2.", s:[L("ctrl","fdb on vxlan10: H1-MAC → dst 10.1.1.1  (learned)"),L("inner","ARP request → host_pzinurov-2")]},
+  {n:["routeur_pzinurov-2"], t:"The reply is unicast. The router knows the source VTEP of H1-MAC. Thus the reply goes to 10.1.1.1, not to the group. Only broadcast and unknown frames use the group.", s:[L("outer","IPv4 10.1.1.2 → 10.1.1.1"),L("outer","UDP  dst 4789"),L("vx","VXLAN  VNI 10"),L("inner","Eth  src H2-MAC  dst H1-MAC"),L("inner","ARP reply")]}
+ ]},
+ "p2-icmp":{part:"p2", label:"ICMP echo (MACs known)", steps:[
+  {n:["host_pzinurov-1"], t:"host_pzinurov-1 knows H2-MAC from ARP. It sends an ICMP echo request.", s:[L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 30.1.1.1 → 30.1.1.2"),L("inner","ICMP echo request")]},
+  {n:["routeur_pzinurov-1"], l:["host_pzinurov-1|routeur_pzinurov-1"], t:"br0 looks up H2-MAC. The entry points to vxlan10. vxlan10 looks up H2-MAC in its fdb: dst 10.1.1.2.", s:[L("ctrl","br0: H2-MAC → port vxlan10"),L("ctrl","vxlan10 fdb: H2-MAC → 10.1.1.2"),L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 30.1.1.1 → 30.1.1.2 · ICMP")]},
+  {n:["routeur_pzinurov-1"], t:"vxlan10 adds 50 bytes of headers.", s:[L("outer","Eth  src R1-eth0  dst R2-eth0"),L("outer","IPv4 10.1.1.1 → 10.1.1.2"),L("outer","UDP  src (hash)  dst 4789"),L("vx new","VXLAN  flags I · VNI 10"),L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 30.1.1.1 → 30.1.1.2"),L("inner","ICMP echo request")]},
+  {n:["Switch_pzinurov"], l:["routeur_pzinurov-1|Switch_pzinurov","routeur_pzinurov-2|Switch_pzinurov"], t:"This is what Wireshark shows on the link routeur_pzinurov-1 ↔ Switch_pzinurov: ICMP inside VXLAN, VNI 10, UDP 4789.", s:[L("outer","IPv4 10.1.1.1 → 10.1.1.2"),L("outer","UDP  dst 4789"),L("vx","VXLAN  VNI 10"),L("inner","IPv4 30.1.1.1 → 30.1.1.2 · ICMP")]},
+  {n:["routeur_pzinurov-2","host_pzinurov-2"], l:["host_pzinurov-2|routeur_pzinurov-2"], t:"routeur_pzinurov-2 removes the headers. br0 sends the frame to eth1. host_pzinurov-2 sends the echo reply on the same path in the opposite direction.", s:[L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 30.1.1.1 → 30.1.1.2"),L("inner","ICMP echo request")]}
+ ]},
+ "p3-ctrl":{part:"p3", label:"Control plane timeline", steps:[
+  {n:["routeur_pzinurov-1","routeur_pzinurov-2","routeur_pzinurov-3","routeur_pzinurov-4"], t:"You start the four routers. Each file sets the addresses, makes vxlan10 and br0 on the leaves, and configures FRR.", s:[L("ctrl","addresses: lo 1.1.1.x/32 · links 10.1.1.x/30")]},
+  {n:["routeur_pzinurov-1","routeur_pzinurov-2","routeur_pzinurov-3","routeur_pzinurov-4"], l:["routeur_pzinurov-1|routeur_pzinurov-2","routeur_pzinurov-1|routeur_pzinurov-3","routeur_pzinurov-1|routeur_pzinurov-4"], t:"OSPF sends Hellos to 224.0.0.5 on each link. The links are point-to-point, so there is no DR election. The neighbours go to the Full state.", s:[L("ctrl","OSPF Hello → 224.0.0.5"),L("ctrl","spine: 3 neighbours Full")]},
+  {n:["routeur_pzinurov-2","routeur_pzinurov-3","routeur_pzinurov-4"], t:"OSPF puts the loopbacks of the other routers in the routing table. Example on routeur_pzinurov-4: O>* 1.1.1.1/32 via 10.1.1.9, eth2. Now each loopback is reachable.", s:[L("ctrl","on R4: O 1.1.1.1/32 · O 1.1.1.2/32 · O 1.1.1.3/32"),L("ctrl","on R4: 1.1.1.4/32 is on lo (local)")]},
+  {n:["routeur_pzinurov-1","routeur_pzinurov-2","routeur_pzinurov-3","routeur_pzinurov-4"], l:["routeur_pzinurov-1|routeur_pzinurov-2","routeur_pzinurov-1|routeur_pzinurov-3","routeur_pzinurov-1|routeur_pzinurov-4"], t:"Each leaf starts a BGP session from its loopback to 1.1.1.1 (TCP 179). The spine accepts each one because the source is in the listen range 1.1.1.0/24.", s:[L("ctrl","1.1.1.2 ↔ 1.1.1.1  Established"),L("ctrl","1.1.1.3 ↔ 1.1.1.1  Established"),L("ctrl","1.1.1.4 ↔ 1.1.1.1  Established")]},
+  {n:["routeur_pzinurov-2","routeur_pzinurov-3","routeur_pzinurov-4"], t:"advertise-all-vni finds VNI 10 on vxlan10. Each leaf sends a type 3 route to the spine.", s:[L("ctrl","[3]:[0]:[32]:[1.1.1.2]   next hop 1.1.1.2"),L("ctrl","[3]:[0]:[32]:[1.1.1.3]   next hop 1.1.1.3"),L("ctrl","[3]:[0]:[32]:[1.1.1.4]   next hop 1.1.1.4")]},
+  {n:["routeur_pzinurov-1"], t:"The spine is a route reflector. It sends each type 3 route to the other leaves. The next hop does not change.", s:[L("ctrl","spine → each leaf: the type 3 routes of the other two leaves")]},
+  {n:["routeur_pzinurov-2"], t:"Each leaf now knows two remote VTEPs. zebra writes them into the Linux tunnel as flood entries. This list is for broadcast and unknown frames. Example on routeur_pzinurov-2:", s:[L("ctrl","bridge fdb: 00:00:00:00:00:00 dev vxlan10 dst 1.1.1.3"),L("ctrl","bridge fdb: 00:00:00:00:00:00 dev vxlan10 dst 1.1.1.4"),L("ctrl","show evpn vni → VNI 10, remote VTEPs: 2")]},
+  {n:["host_pzinurov-1","routeur_pzinurov-2"], l:["routeur_pzinurov-2|host_pzinurov-1"], t:"You start host_pzinurov-1. It sends a frame. br0 on routeur_pzinurov-2 learns H1-MAC on eth1. zebra tells bgpd. bgpd sends a type 2 route.", s:[L("ctrl","[2]:[0]:[48]:[H1-MAC]   next hop 1.1.1.2")]},
+  {n:["routeur_pzinurov-1","routeur_pzinurov-3","routeur_pzinurov-4"], t:"The spine reflects the type 2 route. routeur_pzinurov-3 and routeur_pzinurov-4 install it in the tunnel. No data frame was necessary for this.", s:[L("ctrl","on R3 and R4: bridge fdb H1-MAC dev vxlan10 dst 1.1.1.2  (extern_learn)")]},
+  {n:["host_pzinurov-2","host_pzinurov-3"], t:"Do the same for the two other hosts. Each leaf now has three type 3 routes and three type 2 routes. The hosts can ping each other.", s:[L("ctrl","type 3 × 3 · type 2 × 3")]}
+ ]},
+ "p3-arp":{part:"p3", label:"ARP: head-end replication", steps:[
+  {n:["host_pzinurov-1"], t:"The control plane is complete: each leaf has the type 2 routes of the three hosts. host_pzinurov-1 wants 20.1.1.2. It sends an ARP request to the broadcast MAC.", s:[L("inner","Eth  src H1-MAC  dst ff:ff:ff:ff:ff:ff"),L("inner","ARP  who has 20.1.1.2?")]},
+  {n:["routeur_pzinurov-2"], l:["routeur_pzinurov-2|host_pzinurov-1"], t:"br0 floods it to vxlan10. There is no group and no remote. The tunnel uses the flood list from the type 3 routes. It makes one copy for each remote VTEP. This is 'head-end replication'.", s:[L("ctrl","flood list: 1.1.1.3, 1.1.1.4  (from type 3)"),L("outer","copy 1: IPv4 1.1.1.2 → 1.1.1.3 · UDP 4789"),L("outer","copy 2: IPv4 1.1.1.2 → 1.1.1.4 · UDP 4789"),L("vx","VXLAN VNI 10"),L("inner","ARP request")]},
+  {n:["routeur_pzinurov-1"], l:["routeur_pzinurov-1|routeur_pzinurov-2","routeur_pzinurov-1|routeur_pzinurov-3","routeur_pzinurov-1|routeur_pzinurov-4"], t:"The spine routes the two IP packets with OSPF routes. It does not open the VXLAN header.", s:[L("ctrl","1.1.1.3/32 via eth1 · 1.1.1.4/32 via eth2")]},
+  {n:["routeur_pzinurov-3","host_pzinurov-2"], l:["routeur_pzinurov-3|host_pzinurov-2"], t:"routeur_pzinurov-3 removes the headers. br0 gives the frame to host_pzinurov-2. host_pzinurov-2 replies. routeur_pzinurov-4 also delivers its copy to host_pzinurov-3, which ignores it.", s:[L("inner","Eth  src H2-MAC  dst H1-MAC"),L("inner","ARP  20.1.1.2 is at H2-MAC")]},
+  {n:["routeur_pzinurov-3"], t:"routeur_pzinurov-3 knows H1-MAC from the type 2 route (dst 1.1.1.2). The reply goes as unicast to 1.1.1.2. With nolearning, the tunnel did not learn H1-MAC from the request.", s:[L("outer","IPv4 1.1.1.3 → 1.1.1.2"),L("outer","UDP dst 4789"),L("vx","VXLAN VNI 10"),L("inner","ARP reply")]}
+ ]},
+ "p3-icmp":{part:"p3", label:"ICMP host 1 → host 2", steps:[
+  {n:["host_pzinurov-1"], t:"host_pzinurov-1 sends an ICMP echo request to 20.1.1.2.", s:[L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 20.1.1.1 → 20.1.1.2"),L("inner","ICMP echo request")]},
+  {n:["routeur_pzinurov-2"], l:["routeur_pzinurov-2|host_pzinurov-1"], t:"br0 sends the frame to vxlan10. The fdb entry for H2-MAC came from a type 2 route: dst 1.1.1.3.", s:[L("ctrl","fdb: H2-MAC dev vxlan10 dst 1.1.1.3 (from BGP)"),L("inner","Eth  src H1-MAC  dst H2-MAC · IPv4 · ICMP")]},
+  {n:["routeur_pzinurov-2"], t:"vxlan10 adds the headers. The outer source is the loopback 1.1.1.2. The route to 1.1.1.3 comes from OSPF: via 10.1.1.1, eth0.", s:[L("outer","Eth  src R2-eth0  dst RR-eth0"),L("outer","IPv4 1.1.1.2 → 1.1.1.3"),L("outer","UDP  dst 4789"),L("vx new","VXLAN  VNI 10"),L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 20.1.1.1 → 20.1.1.2"),L("inner","ICMP echo request")]},
+  {n:["routeur_pzinurov-1"], l:["routeur_pzinurov-1|routeur_pzinurov-2","routeur_pzinurov-1|routeur_pzinurov-3"], t:"The spine receives an IP packet for 1.1.1.3. 'ip forwarding' is on. It routes the packet out of eth1 to 10.1.1.6. It only changes the outer Ethernet header and the TTL.", s:[L("outer","Eth  src RR-eth1  dst R3-eth1   (new)"),L("outer","IPv4 1.1.1.2 → 1.1.1.3  TTL −1"),L("outer","UDP  dst 4789"),L("vx","VXLAN  VNI 10"),L("inner","(inner frame unchanged)")]},
+  {n:["routeur_pzinurov-3","host_pzinurov-2"], l:["routeur_pzinurov-3|host_pzinurov-2"], t:"routeur_pzinurov-3 removes the headers. br0 sends the frame out of eth0 to host_pzinurov-2. The reply goes back with 1.1.1.3 → 1.1.1.2.", s:[L("inner","Eth  src H1-MAC  dst H2-MAC"),L("inner","IPv4 20.1.1.1 → 20.1.1.2"),L("inner","ICMP echo request")]}
+ ]}
+};
+const walkPos = {p1boot:0}, walkCur = {p2:"p2-arp-s", p3:"p3-ctrl"};
+function renderWalk(slot){
+  const key = slot==="p1boot" ? "p1boot" : walkCur[slot], W = WALKS[key];
+  const i = walkPos[key] ||= 0, st = W.steps[i];
+  document.getElementById("pos-"+slot).textContent = `Step ${i+1} of ${W.steps.length}`;
+  document.getElementById("text-"+slot).innerHTML = `<p>${esc(st.t)}</p>`;
+  document.getElementById("stack-"+slot).innerHTML = st.s.map(x=>`<div class="layer ${x.cls}">${esc(x.txt)}</div>`).join("");
+  if (W.part){
+    const svg = document.getElementById("topo-"+W.part);
+    svg.querySelectorAll(".flash").forEach(e=>e.classList.remove("flash"));
+    (st.n||[]).forEach(n=>svg.querySelector(`.node[data-n="${n}"]`)?.classList.add("flash"));
+    (st.l||[]).forEach(l=>{const [a,b]=l.split("|");(svg.querySelector(`.link[data-l="${a}|${b}"]`)||svg.querySelector(`.link[data-l="${b}|${a}"]`))?.classList.add("flash");});
+    if (/VXLAN/.test(st.s.map(x=>x.txt).join(" ")) && st.s.some(x=>x.cls==="outer")) svg.querySelectorAll(".tun").forEach(t=>t.classList.add("flash"));
+  }
+}
+function stepWalk(slot,d){
+  const key = slot==="p1boot" ? "p1boot" : walkCur[slot], n = WALKS[key].steps.length;
+  walkPos[key] = Math.max(0, Math.min(n-1, (walkPos[key]||0)+d)); renderWalk(slot);
+}
+function buildWalkSel(part){
+  const box = document.getElementById("walksel-"+part);
+  const keys = Object.keys(WALKS).filter(k=>WALKS[k].part===part);
+  box.innerHTML = keys.map(k=>`<button class="btn${k===walkCur[part]?" on":""}" data-k="${k}">${WALKS[k].label}</button>`).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{walkCur[part]=b.dataset.k;walkPos[b.dataset.k]=0;buildWalkSel(part);renderWalk(part);});
+}
+
+/* =================================================================== quizzes */
+const QUIZ = {
+ p1:[
+  ["Which file enables bgpd, ospfd and isisd?", ["P1/routeur_pzinurov","P1/router/Dockerfile","scripts/ready.py","/etc/frr/frr.conf in the host image"], 1,
+   "The Dockerfile changes /etc/frr/daemons with sed. It sets bgpd, ospfd and isisd to yes. routeur_pzinurov only configures them."],
+  ["Why does the router CMD end with 'exec sh'?", ["To start zebra","To give the GNS3 console a shell that accepts input","To set an IP address","To save frr.conf"], 1,
+   "The GNS3 console connects to the main process. watchfrr in the foreground ignores input. A shell as the main process accepts commands."],
+  ["After routeur_pzinurov runs, does the router have an IPv4 address on an interface?", ["Yes, 1.1.1.254","Yes, 127.0.0.1 and 1.1.1.254","No, only 127.0.0.1"], 2,
+   "1.1.1.254 is only a router ID. It is a name inside BGP and OSPF. No interface gets it."],
+  ["In 'net 49.0001.0000.0000.0254.00', what is 0000.0000.0254?", ["The area","The system ID","The NSEL","The AS number"], 1,
+   "49 is the private address type. 0001 is the area. 0000.0000.0254 is the system ID. 00 is the NSEL."],
+  ["You change P1/router/Dockerfile. What must you do?", ["Only restart the node","Rebuild the image, then close and open the project again","Run make test","Nothing, GNS3 reads the Dockerfile"], 1,
+   "GNS3 makes the container from the image when the project opens. Thus you must build the image again first."]
+ ],
+ p2:[
+  ["Which interface joins the host port and the tunnel into one segment?", ["eth0","vxlan10","br0","lo"], 2,
+   "br0 is a bridge. eth1 and vxlan10 are its ports."],
+  ["Which command is different between the _s and _g router files?", ["The VNI","The bridge name","local and remote addresses versus group 239.1.1.1","The host address"], 2,
+   "Only the tunnel command is different. Static writes the peer. Multicast joins a group."],
+  ["Multicast mode: what is the outer destination IP of the first ARP request?", ["10.1.1.2","30.1.1.2","239.1.1.1","255.255.255.255"], 2,
+   "Broadcast and unknown frames go to the multicast group. Known unicast frames go to the learned VTEP address."],
+  ["How does routeur_pzinurov-1 learn the MAC of host_pzinurov-2 in P2?", ["From BGP EVPN type 2","From the source of frames that come out of the tunnel (flood and learn)","From a static fdb entry","From OSPF"], 1,
+   "In P2 the routers learn from data traffic. P3 replaces this with BGP."],
+  ["Which UDP destination port does VXLAN use here?", ["179","4789","8472","5000"], 1,
+   "dstport 4789 is the IANA port for VXLAN. 8472 is an old Linux default. 179 is BGP."],
+  ["Do the FRR daemons route traffic in P2?", ["Yes, OSPF finds the peer","Yes, BGP sends the MACs","No, the two routers are on one switch and the Linux kernel does the work"], 2,
+   "The daemons run but are idle. The kernel (vxlan10 + br0) does all the work."]
+ ],
+ p3:[
+  ["Which protocol makes the loopbacks 1.1.1.1–1.1.1.4 reachable?", ["BGP","OSPF area 0","IS-IS","Static routes"], 1,
+   "OSPF is the underlay. Each router announces its loopback and its links in area 0."],
+  ["Why is the spine a route reflector?", ["To make OSPF faster","Because a usual iBGP router does not send a route from one iBGP peer to another","To decapsulate VXLAN","To give addresses to the hosts"], 1,
+   "Without a route reflector, the leaves need a full mesh of sessions. The route reflector sends the routes of one leaf to the others."],
+  ["When does a leaf send a type 3 route?", ["When a host pings","When vxlan10 exists and advertise-all-vni finds VNI 10","When OSPF is Full","Never"], 1,
+   "Type 3 says 'I am a VTEP for VNI 10'. It does not need a host."],
+  ["What does a type 2 route tell the other leaves?", ["The OSPF cost","Which VTEP has a given MAC behind it","The multicast group","The AS number"], 1,
+   "Type 2 = MAC/IP route. The other leaves install: this MAC → this VTEP."],
+  ["Why does the leaf tunnel have 'nolearning'?", ["To stop broadcasts","Because the MACs come from BGP, not from data traffic","To use multicast","To use IPv6"], 1,
+   "With nolearning, the kernel does not learn remote MACs from the tunnel. BGP EVPN installs them."],
+  ["Why are the router links OSPF point-to-point?", ["To use less bandwidth","To skip the DR election and its 40-second wait","To enable BGP","Because the links are /32"], 1,
+   "A link with two routers needs no designated router. Without an election, OSPF comes up at once."],
+  ["Why does the spine accept a session from 1.1.1.4 without a 'neighbor 1.1.1.4' line?", ["Because of route-reflector-client","Because of 'bgp listen range 1.1.1.0/24'","Because of OSPF","It does not accept it"], 1,
+   "The listen range accepts a session from each address in 1.1.1.0/24. The leaf uses update-source lo, so the source is 1.1.1.4."],
+  ["Does the spine see the inner Ethernet frame of a host?", ["Yes, it bridges the frames","No, it only routes the outer IP packet between loopbacks"], 1,
+   "The spine has no vxlan10 and no br0. It routes packets from 1.1.1.x to 1.1.1.y."],
+  ["How does a leaf send a broadcast frame in P3?", ["To 239.1.1.1","To all addresses in 10.1.1.0/24","One unicast copy to each VTEP from the type 3 routes","It drops it"], 2,
+   "This is head-end replication. The flood list comes from the type 3 routes."]
+ ]
+};
+const store = { get(k,d){try{return JSON.parse(localStorage.getItem("badass-study:"+k))??d}catch{return d}}, set(k,v){try{localStorage.setItem("badass-study:"+k,JSON.stringify(v))}catch{}} };
+function buildQuiz(part){
+  const box = document.getElementById("quiz-"+part), ans = store.get("quiz-"+part,{});
+  box.innerHTML = `<p class="score" id="score-${part}"></p>` + QUIZ[part].map((q,i)=>`<div class="q" data-i="${i}"><p>${i+1}. ${esc(q[0])}</p>${q[1].map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join("")}<div class="why">${esc(q[3])}</div></div>`).join("");
+  const mark = (qi, j)=>{
+    const qd = box.querySelector(`.q[data-i="${qi}"]`), right = QUIZ[part][qi][2];
+    qd.classList.add("answered");
+    qd.querySelectorAll(".opt").forEach(b=>{const k=+b.dataset.j;b.classList.toggle("right",k===right);b.classList.toggle("wrong",k===j&&j!==right);});
+  };
+  const score = ()=>{const a=store.get("quiz-"+part,{}), n=Object.keys(a).length, ok=Object.entries(a).filter(([i,j])=>QUIZ[part][i][2]===j).length;
+    document.getElementById("score-"+part).textContent = `Score: ${ok} correct of ${n} answered (${QUIZ[part].length} questions).`;};
+  Object.entries(ans).forEach(([i,j])=>mark(+i,j));
+  box.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    const qi=+b.closest(".q").dataset.i, j=+b.dataset.j, a=store.get("quiz-"+part,{});
+    if (qi in a) return; a[qi]=j; store.set("quiz-"+part,a); mark(qi,j); score();
+  });
+  score();
+}
+
+/* =================================================================== procedures */
+function buildProc(){
+  document.querySelectorAll("ol.proc").forEach(ol=>{
+    const key="proc-"+ol.dataset.key, done=store.get(key,[]);
+    ol.querySelectorAll("li").forEach(li=>{
+      const html=li.innerHTML; li.innerHTML=`<label><input type="checkbox">${html}</label>`;
+      const step=li.textContent.trim(), cb=li.querySelector("input"); cb.checked=done.includes(step); li.classList.toggle("done",cb.checked);
+      cb.onchange=()=>{const d=new Set(store.get(key,[])); cb.checked?d.add(step):d.delete(step); store.set(key,[...d]); li.classList.toggle("done",cb.checked);};
+    });
+  });
+}
+
+/* =================================================================== wiring */
+function showTab(t){
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
+  document.querySelectorAll("section.part").forEach(s=>s.classList.toggle("active",s.id===t));
+  store.set("tab",t); window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.querySelectorAll("[data-walk]").forEach(b=>b.onclick=()=>stepWalk(b.dataset.walk,+b.dataset.d));
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+  state.p2mode=b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b));
+  const n = state.sel.p2 || "routeur_pzinurov-1";
+  selectNode("p2", n.startsWith("routeur") ? n : "routeur_pzinurov-1");
+  walkCur.p2 = state.p2mode==="s" ? "p2-arp-s" : "p2-arp-g"; walkPos[walkCur.p2]=0; buildWalkSel("p2"); renderWalk("p2");
+});
+const toggle=(id,cls,key)=>{const b=document.getElementById(id);const on=store.get(key,false);document.body.classList.toggle(cls,on);b.classList.toggle("on",on);
+  b.onclick=()=>{const v=!document.body.classList.contains(cls);document.body.classList.toggle(cls,v);b.classList.toggle("on",v);store.set(key,v);};};
+toggle("koBtn","ko-on","ko"); toggle("steBtn","ste-on","ste");
+document.getElementById("resetBtn").onclick=()=>{["proc-p1","proc-p2","proc-p3","quiz-p1","quiz-p2","quiz-p3"].forEach(k=>localStorage.removeItem("badass-study:"+k));location.reload();};
+document.addEventListener("keydown",e=>{
+  if (e.target.closest("input,button")&&e.key===" ") return;
+  const t=store.get("tab","ov"), slot = t==="p1"?"p1boot":(t==="p2"||t==="p3")?t:null;
+  if (!slot) return;
+  if (e.key==="ArrowRight") stepWalk(slot,1); if (e.key==="ArrowLeft") stepWalk(slot,-1);
+});
+
+for (const p of ["p1","p2","p3"]) { drawTopo(p); buildQuiz(p); }
+selectNode("p1","routeur_pzinurov"); selectNode("p2","routeur_pzinurov-1"); selectNode("p3","routeur_pzinurov-2");
+buildWalkSel("p2"); buildWalkSel("p3"); renderWalk("p1boot"); renderWalk("p2"); renderWalk("p3");
+buildProc();
+const h0 = location.hash.slice(1);
+showTab(["ov","p1","p2","p3"].includes(h0) ? h0 : store.get("tab","ov"));
+</script>
+</body>
+</html>
