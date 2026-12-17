@@ -83,67 +83,146 @@ The subject shows the routes appearing step by step. To reproduce it:
 To see it done instead: `make up` — it opens on P3, built for the
 evaluation's order: see the next section.
 
-## The evaluation sequence, in the made P3
+## The evaluation sequence, in the made P3 — demo script
 
-The evaluation asks for three states, in this order: all hosts off and
-**only type 3** routes; **one host started with no IP**, and its type 2
-route; then all hosts with addresses, ping and capture. The made P3 is built
-for exactly this:
+`make up` opens P3 built for the evaluation's order:
 
-- **nothing starts when it opens** — the routers start when you start them;
-- **its routers configure themselves** when started (their file runs);
-- **its hosts do not**: a host starts with no address. Its file waits in the
-  node, under `/config`, until you run it.
+- **nothing runs when it opens** — you start every node yourself;
+- **a router configures itself** when started (its file runs);
+- **a host does not**: it starts with no IP. Its file waits in the node,
+  under `/config`, until you run it.
 
-`make test P=p3` (or `scripts/check.sh p3` in the VM) works at each step:
-it sees which hosts are running and checks what that step must show.
+Open a node's console by double-clicking it. `vtysh` exists only on the
+routers; on a host it gives `vtysh: not found`. The console prompt does not
+show the node's name: run `hostname` if unsure.
 
-**1. Routers only, only type 3.** Select the four routers → right-click →
-▶ *Start*. Wait a few seconds for OSPF, then BGP:
+After any step, `make test P=p3` on your machine (or
+`/badass/scripts/check.sh p3` in the VM) checks what that step must show.
+It sees which hosts are running and works out the step by itself.
+
+### Step 1 — routers only: only type 3 routes
+
+Select the four routers → right-click → ▶ *Start*. Wait ~20 s for OSPF,
+then BGP.
 
 ```
-routeur_pzinurov-2 / # vtysh -c "show bgp l2vpn evpn"    three [3]:... routes, no [2]
+routeur_pzinurov-1 / # vtysh -c "show bgp l2vpn evpn"
+ *>i [3]:[0]:[32]:[1.1.1.2]
+ *>i [3]:[0]:[32]:[1.1.1.3]
+ *>i [3]:[0]:[32]:[1.1.1.4]
+Displayed 3 out of 3 total prefixes          no [2]
 ```
 
-If hosts were running earlier (a rehearsal), stopping them is not enough:
-a stopped GNS3 container does not take the leaf's port down, so the leaf
-keeps the host's MAC until its bridge forgets it, 300 s by default. Do not
-wait — on each leaf, take its host port down and up, which drops the MACs
-learned on it, and FRR withdraws their type 2 routes:
+> **Say:** one type 3 route per VTEP — "I am a VTEP for VNI 10, send me the
+> BUM traffic". The RR (router ID 1.1.1.1) is no VTEP: it only reflects the
+> leaves' routes, so all three are `*>i` (learned over iBGP). On a leaf, its
+> own route shows as `*>`, without the `i`.
+
+### Step 2 — one host, no IP: a type 2 route appears
+
+▶ *Start* `host_pzinurov-1` only.
+
+```
+host_pzinurov-1    / # ip addr
+    eth1: ... link/ether 02:42:..:..:..:01
+          inet6 fe80::.../64 scope link       no "inet" line: no IPv4
+routeur_pzinurov-1 / # vtysh -c "show bgp l2vpn evpn"
+Route Distinguisher: 1.1.1.2:2
+ *>i [2]:[0]:[48]:[02:42:..:..:..:01]         the host's eth1 MAC
+                    1.1.1.2                   behind leaf routeur_pzinurov-2
+Displayed 4 out of 4 total prefixes
+routeur_pzinurov-2 / # vtysh -c "show evpn mac vni 10"
+02:42:..:..:..:01 local        eth1          learned on the leaf's host port
+```
+
+> **Say:** no IP was configured. When the port came up, the host's kernel
+> sent IPv6 link-local frames by itself (duplicate address check, MLD). The
+> leaf learned their source MAC on `br0`, and FRR advertised it as a type 2
+> route. It is MAC-only — no `[IPlen]:[IP]` part — because the host has no
+> address and `br0` has none either.
+
+The host also has an `eth0`, with its own MAC: it is plugged into nothing,
+so that MAC never shows up. `host_pzinurov-1` is on **eth1**,
+`host_pzinurov-2` and `-3` on **eth0**.
+
+If no MAC shows up after a few seconds, bounce the host's port — still
+with no IPv4 — and look again: `ip link set eth1 down; ip link set eth1 up`.
+
+### Step 3 — all hosts, with addresses: ping and capture
+
+▶ *Start* `host_pzinurov-2` and `-3`. Then in **each** host's console, once:
+
+```
+host_pzinurov-1 / # sh /config/host_pzinurov-1     20.1.1.1/24 on eth1
+host_pzinurov-2 / # sh /config/host_pzinurov-2     20.1.1.2/24 on eth0
+host_pzinurov-3 / # sh /config/host_pzinurov-3     20.1.1.3/24 on eth0
+host_pzinurov-N / # ip -4 addr                     check: inet 20.1.1.N/24
+```
+
+Running a file twice prints `RTNETLINK answers: File exists`: the address is
+already there. It is harmless.
+
+Capture: right-click the link `routeur_pzinurov-1` ↔ `routeur_pzinurov-2` →
+*Start capture*, display filter `vxlan || ospf`. Then ping:
+
+```
+host_pzinurov-1 / # ping -c 4 20.1.1.2         64 bytes from 20.1.1.2 ...
+host_pzinurov-1 / # ping -c 4 20.1.1.3
+routeur_pzinurov-1 / # vtysh -c "show bgp l2vpn evpn"
+                                               three [2] + three [3]: 6 out of 6
+```
+
+Keep `-c 4`: `ping -c 20.1.1.2` fails with `invalid number`. A ping that
+says `Network unreachable` comes from a host with no IPv4 yet — run its
+`/config` file.
+
+In Wireshark, open one VXLAN packet: outer IP `1.1.1.2 ↔ 1.1.1.3` (the
+loopbacks), UDP 4789, **VNI 10**, and inside it `20.1.1.1 → 20.1.1.2`, ICMP.
+OSPF Hellos go to 224.0.0.5 every 10 s: keep the capture running for 10 s or
+more. Before any host talks, an ARP between two routers is normal: that is the
+underlay finding its neighbour.
+
+> **Say:** even with IPs set, the type 2 routes stay MAC-only: `br0` has no
+> address and no ARP suppression, so FRR never pairs a MAC with an IP.
+
+### If the evaluator asks to stop the hosts again
+
+■ *Stop* the three hosts. Their type 2 routes **stay**: a stopped GNS3
+container does not take the leaf's port down (`ip link` still shows it
+`UP,LOWER_UP`), so the leaf keeps each MAC until its bridge forgets it, 300 s
+by default. Do not wait — on each leaf, take its host port down and up. That
+drops the MACs learned on it, and FRR withdraws their type 2 routes:
 
 ```
 routeur_pzinurov-2 / # ip link set eth1 down; ip link set eth1 up
 routeur_pzinurov-3 / # ip link set eth0 down; ip link set eth0 up
 routeur_pzinurov-4 / # ip link set eth0 down; ip link set eth0 up
+routeur_pzinurov-1 / # vtysh -c "show bgp l2vpn evpn"      3 out of 3, only [3]
 ```
 
-**2. One host, no IP.** Start `host_pzinurov-1` alone:
+### Before the evaluation
 
-```
-host_pzinurov-1    / # ip -4 addr                       only 127.0.0.1
-routeur_pzinurov-2 / # vtysh -c "show evpn mac vni 10"   its MAC, local, on eth1
-routeur_pzinurov-3 / # vtysh -c "show bgp l2vpn evpn route type macip"
-                     [2]:[0]:[48]:[<its MAC>]        learned from 1.1.1.2
-```
+- Rehearse once on your own VM.
+- **Do not close the VirtualBox window**: closing it shuts the VM down.
+- A VM made before this version still has the old P3 (everything
+  auto-started and configured): quit GNS3 and run `make rebuild` once.
 
-"No IP" means nothing was *configured*. `ip addr` (without `-4`) still shows
-an `fe80::` address on the host's port: the kernel gives every interface
-that comes up an IPv6 link-local address on its own. Those IPv6 frames are
-what teach the leaf the host's MAC. Say so before the evaluator asks.
+### Commands, in one place
 
-If no MAC shows up after a few seconds (the host sent nothing yet), bounce
-the host's own port — still with no IPv4 — and look again:
-`ip link set eth1 down; ip link set eth1 up`. Mind the ports:
-`host_pzinurov-1` is on **eth1**, `host_pzinurov-2` and `-3` on **eth0**.
-
-**3. All hosts, with addresses.** Start the two other hosts, then in each
-host's console: `sh /config/host_pzinurov-N` (N = 1, 2, 3). Ping, and
-capture as below.
-
-Rehearse this once on your own VM before the evaluation: steps 1 and 2
-depend on GNS3's runtime. A VM made before this change still has the old
-P3 (everything auto-started and configured): quit GNS3 and run
-`make rebuild` once.
+| where | command | shows |
+|---|---|---|
+| any router | `vtysh -c "show bgp l2vpn evpn"` | type 2 and type 3 routes |
+| any router | `vtysh -c "show bgp l2vpn evpn summary"` | BGP sessions (on the RR: the three leaves) |
+| any router | `vtysh -c "show ip ospf neighbor"` | OSPF neighbours, `Full` |
+| any router | `vtysh -c "show ip route"` | the loopbacks, learned by OSPF (`O`) |
+| a leaf | `vtysh -c "show evpn vni"` | VNI 10 on vxlan10, its remote VTEPs |
+| a leaf | `vtysh -c "show evpn mac vni 10"` | each MAC: local, or behind which VTEP |
+| a leaf | `ip -d link show vxlan10` | VXLAN id 10, local 1.1.1.x, dstport 4789 |
+| a leaf | `bridge fdb show br br0` | the bridge's MAC table |
+| a host | `ip addr` / `ip -4 addr` | its addresses (none until its file runs) |
+| a host | `sh /config/host_pzinurov-N` | gives it its IPv4 |
+| a host | `ping -c 4 20.1.1.X` | reach another host through the VXLAN |
+| your machine | `make test P=p3` | checks the current step |
 
 ## What to show
 
