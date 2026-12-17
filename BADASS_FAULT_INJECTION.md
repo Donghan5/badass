@@ -1,7 +1,7 @@
 # BADASS — P2/P3 Fault Injection & Troubleshooting Interview
 
 > 목적: 정상 동작을 설명하는 수준에서 벗어나 장애의 영향 범위를 예측하고, CLI 및 패킷 캡처로 가설을 검증하고, 원인을 격리한다.
-> 환경 가정: GNS3, Linux Bridge, VXLAN, FRRouting. 실제 프로젝트 설정과 FRR 버전은 확인되지 않았다. 아래 인터페이스, AS, IP, VNI, UDP 포트는 예시이며 실행 전에 실제 설정과 대조한다.
+> 환경 가정: GNS3, Linux Bridge, VXLAN, FRRouting. 인터페이스, AS, IP, VNI, UDP 포트는 이 저장소의 P2/P3 설정과 FRR 10.5.5 이미지에 맞췄다(2장 토폴로지 표 참고). 설정을 바꿨다면 실행 전에 다시 대조한다.
 
 ## 1. AI Agent 인터뷰 지침
 
@@ -47,10 +47,33 @@ flowchart TD
  L2 -->|4 Access: Inner Ethernet frame| H2[Host 2]
 ```
 
-Leaf 내부 관찰 지점: underlay `eth0` → `vxlan10` → `br0`의 forwarding → access `eth1`.
+P2에는 Spine이 없다. 위 그림의 Spine 자리에는 L2 스위치 `Switch_pzinurov`가 있다.
+
+### 실제 토폴로지
+
+| 파트 | 역할 | 노드 | Underlay | Access | 연결된 Host |
+|---|---|---|---|---|---|
+| P2 | Leaf 1 | `routeur_pzinurov-1` | `eth0` (10.1.1.1) | `eth1` | `host_pzinurov-1` `eth1` (30.1.1.1) |
+| P2 | Leaf 2 | `routeur_pzinurov-2` | `eth0` (10.1.1.2) | `eth1` | `host_pzinurov-2` `eth1` (30.1.1.2) |
+| P3 | Spine / RR | `routeur_pzinurov-1` | `eth0`, `eth1`, `eth2` (lo 1.1.1.1) | — | — |
+| P3 | Leaf 1 | `routeur_pzinurov-2` | `eth0` (lo 1.1.1.2) | `eth1` | `host_pzinurov-1` `eth1` (20.1.1.1) |
+| P3 | Leaf 2 | `routeur_pzinurov-3` | `eth1` (lo 1.1.1.3) | `eth0` | `host_pzinurov-2` `eth0` (20.1.1.2) |
+| P3 | Leaf 3 | `routeur_pzinurov-4` | `eth2` (lo 1.1.1.4) | `eth0` | `host_pzinurov-3` `eth0` (20.1.1.3) |
+
+P3 값: `<LOCAL_AS>` = 1 (iBGP), `<SPINE_IP>` = 1.1.1.1, `<REMOTE_VTEP_IP>` = 상대 Leaf의 loopback. VNI 10, UDP 4789.
+
+**주의: P3의 Leaf 2, 3은 access가 `eth0`이다. Leaf 2의 `eth1`은 underlay다.**
+
+Leaf 내부 관찰 지점: underlay 포트 → `vxlan10` → `br0`의 forwarding → access 포트.
 브리지 인터페이스 자체의 캡처는 모든 transit frame을 반드시 보여주는 것은 아니다. VXLAN 및 access 포트 캡처와 bridge 설정을 함께 확인한다.
 
-### Baseline 명령어
+### 노드별 도구 제한
+
+- Host(Alpine)는 BusyBox만 있다. `ip -br`, `ip neigh replace`, `ping -M do`, `bridge`, `tcpdump`를 쓸 수 없다. `ip addr`, `ip link`, `ip neigh show`, `arp`를 사용하고, 캡처는 Leaf의 access 포트나 GNS3 링크에서 한다.
+- Router(FRR 이미지)에는 `iptables`가 없다(P3-12에 필요).
+- 추가 도구는 `P1/host/Dockerfile`에 `RUN apk add --no-cache iputils-ping`, `P1/router/Dockerfile`의 `apk add`에 `iptables`를 넣고 이미지를 다시 빌드한다. 노드에 인터넷이 된다면 노드 안에서 `apk add`해도 된다.
+
+### Baseline 명령어 (Router)
 
 ```bash
 ip -br link
@@ -79,10 +102,12 @@ show evpn mac vni 10
 
 FRR 버전별 문법 차이는 `?`로 확인한다.
 
+Router 캡처 (`<...>`는 위 토폴로지 표에서 확인. P2는 underlay `eth0`, access `eth1`):
+
 ```bash
-tcpdump -eni eth0 udp port 4789
+tcpdump -eni <UNDERLAY_IF> udp port 4789
 tcpdump -eni vxlan10
-tcpdump -eni eth1
+tcpdump -eni <ACCESS_IF>
 ```
 
 | Wireshark 필터 | 관찰 대상 |
@@ -99,7 +124,7 @@ tcpdump -eni eth1
 
 ## 3. P2 — Static VXLAN
 
-정적 unicast 또는 multicast VXLAN 환경. Spine은 일반적으로 outer IP를 기반으로 전달하며 VNI에 따라 일반 IP 라우팅을 수행하지 않는다.
+정적 unicast 또는 multicast VXLAN 환경. 두 Leaf는 같은 underlay 서브넷(10.1.1.0/24)에서 L2 스위치로 연결된다. 스위치는 outer Ethernet 목적지 MAC으로 전달하며 VNI를 보지 않는다.
 
 ### P2-01 — Access Interface Down
 - [ ] 실습 완료
@@ -137,7 +162,7 @@ tcpdump -eni eth1
 - [ ] 실습 완료
 - 주입: Leaf 2의 VXLAN 생성 스크립트에서 `id 10` → `id 20`. 기존 고정 VNI 인터페이스는 일반적으로 삭제 후 재생성 필요. 나머지 설정은 유지.
 - 확인: `ip -d link show type vxlan`, `tcpdump -eni eth0 udp port 4789`, `tcpdump -eni vxlan10`; Wireshark `vxlan.vni == 10`.
-- 질문: Spine은 VNI 불일치를 아는가? 어느 링크까지 보이는가?
+- 질문: 중간 스위치는 VNI 불일치를 아는가? 어느 링크까지 보이는가?
 - 해설: 정적 터널에서 송신 leaf가 계속 VNI 10으로 보내고 underlay 전달이 정상이라는 조건이면 ①②③에서 패킷이 보이고 ④에서는 보이지 않는다. Leaf 2에서 일치하는 VNI가 없어 정상 역캡슐화가 실패한다.
 - 복구: 원래 VNI로 스크립트 복원 및 재구성.
 
@@ -149,13 +174,13 @@ tcpdump -eni eth1
 - 해설: 잘못된 목적지로 전송되거나 송신 자체가 실패한다. Multicast group 불일치는 수신/복제 경로에 영향을 주며 실제 관찰 위치는 multicast 설정에 의존한다.
 - 복구: 기존 remote/group 및 FDB 설정 복원.
 
-### P2-07 — Underlay Routing 장애
+### P2-07 — Underlay 장애
 - [ ] 실습 완료
-- 주입 (Spine): `ip link set dev eth2 down` (실제 Leaf 2 방향 포트 확인).
-- 확인: `ip route`, `ip -br link`; 송신 Leaf에서 `ping -c 3 <REMOTE_VTEP_IP>`, `ip route get <REMOTE_VTEP_IP>`; 필요 시 실제 VTEP source 지정.
-- 질문: 대체 경로가 있으면 결과가 어떻게 달라지는가?
-- 해설: Overlay가 정상이어도 underlay 전달 경로가 없으면 통신 실패. 대체 경로 및 routing convergence 확인.
-- 복구: `ip link set dev eth2 up`; route 수렴 확인.
+- 주입 (Leaf 2): `ip link set dev eth0 down`.
+- 확인: `ip route`, `ip -br link`; 송신 Leaf에서 `ping -c 3 <REMOTE_VTEP_IP>`, `ip route get <REMOTE_VTEP_IP>`; Leaf 1의 `ip neigh show`도 확인.
+- 질문: Leaf 1에 connected route가 남아 있는데 왜 실패하는가? 대체 경로가 있는 구조라면 결과가 어떻게 달라지는가?
+- 해설: Overlay 설정이 정상이어도 underlay 전달 경로가 없으면 통신 실패. Leaf 1의 `eth0`은 UP이라 10.1.1.0/24 route가 남지만 상대 VTEP에는 도달하지 못한다. P2에는 대체 경로가 없다.
+- 복구: `ip link set dev eth0 up`; VTEP ping 확인.
 
 ### P2-08 — UDP Destination Port 불일치
 - [ ] 실습 완료
@@ -175,27 +200,27 @@ tcpdump -eni eth1
 
 ### P2-10 — MTU 불일치
 - [ ] 실습 완료
-- 주입 (Spine 경유 포트): `ip link set dev eth2 mtu 1300`.
-- Linux Host 1: `ping -c 3 -M do -s 100 <HOST2_IP>`, `ping -c 3 -M do -s 1200 <HOST2_IP>`, `ping -c 3 -M do -s 1400 <HOST2_IP>`.
+- 주입 (Leaf 1): `ip link set dev eth0 mtu 1300`.
+- Host 1 (`iputils-ping` 필요. BusyBox `ping`은 `-M` 미지원): `ping -c 3 -M do -s 100 <HOST2_IP>`, `ping -c 3 -M do -s 1200 <HOST2_IP>`, `ping -c 3 -M do -s 1400 <HOST2_IP>`.
 - 질문: 왜 작은 패킷만 성공할 수 있는가? Inner DF와 outer DF가 같은가?
-- 해설: IPv4 VXLAN은 일반적으로 inner IP MTU 기준 약 50B 추가 공간(outer IPv4 20 + UDP 8 + VXLAN 8 + inner Ethernet 14)이 필요하다. VLAN, IPv6, fragmentation, outer DF, PMTUD에 따라 결과가 다르므로 실제 캡처로 검증한다.
-- 복구: 원래 MTU로 복원.
+- 해설: IPv4 VXLAN은 일반적으로 inner IP MTU 기준 약 50B 추가 공간(outer IPv4 20 + UDP 8 + VXLAN 8 + inner Ethernet 14)이 필요하다. underlay MTU 1300이면 inner IP 한계는 1250이다. `-s 1200`(1228B)은 성공하고 `-s 1400`(1428B)은 `Frag needed and DF set (mtu = 1250)`로 실패한다. VLAN, IPv6, fragmentation, outer DF, PMTUD에 따라 결과가 다르므로 실제 캡처로 검증한다.
+- 복구 (Leaf 1): `ip link set dev eth0 mtu 1500`. Host에 PMTU 캐시가 남을 수 있다.
 
 ### P2-11 — Host IP / Subnet 오류
 - [ ] 실습 완료
 - 주입: Host 2 IP를 통신 대상과 다르게 변경하거나 Host 1이 목적지를 off-link로 판단하도록 subnet 변경.
-- 확인: `ip addr`, `ip route`, `ip neigh show`, ARP 캡처.
+- 확인 (Host): `ip addr`, `ip route`, `ip neigh show`; ARP 캡처는 Leaf의 `eth1`에서 한다.
 - 질문: Host가 목적지 MAC을 직접 찾는가, gateway MAC을 찾는가?
 - 해설: Host routing 판단의 오류는 정상 L2 overlay로 해결되지 않는다.
 - 복구: 기존 IP/subnet/gateway 복원.
 
 ### P2-12 — ARP Cache 오류
 - [ ] 실습 완료
-- 주입 (Linux Host 1): `ip neigh replace <HOST2_IP> lladdr 02:00:00:00:00:99 nud permanent dev eth0`.
-- 확인: `ip neigh show`, `tcpdump -eni eth0`, 목적지 MAC.
+- 주입 (Host 1): `arp -s <HOST2_IP> 02:00:00:00:00:99`.
+- 확인: Host 1에서 `ip neigh show`(`PERMANENT`), Leaf 1에서 `tcpdump -eni eth1`, 목적지 MAC.
 - 질문: ARP Request가 생성되는가? 정상 overlay에서 잘못된 목적지 MAC은 어떻게 처리되는가?
 - 해설: permanent neighbor 때문에 ARP 재해결 없이 잘못된 MAC으로 송신할 수 있다. Flooding이 되더라도 정상 목적지 Host가 자신의 frame으로 처리하지 않는다.
-- 복구: `ip neigh del <HOST2_IP> dev eth0` (원래 정적 항목이 있었다면 복원).
+- 복구: `arp -d <HOST2_IP>` (원래 정적 항목이 있었다면 복원).
 
 ## 4. P3 — BGP EVPN
 
@@ -285,11 +310,11 @@ Data Plane: Host → local bridge/FDB → VXLAN encapsulation → underlay → r
 
 ### P3-07 — Type 2 Route Withdrawal
 - [ ] 실습 완료
-- 주입 (Leaf 2): `ip link set dev eth1 nomaster`.
+- 주입 (Leaf 2 = `routeur_pzinurov-3`): `ip link set dev eth0 nomaster`. 이 노드의 `eth1`은 underlay이므로 건드리지 않는다.
 - 확인 (양쪽 Leaf): `show bgp l2vpn evpn route type 2`, `show evpn mac vni 10`, `bridge fdb show`.
 - 질문: Local MAC이 제거되면 remote FDB는 어떻게 변하는가? Type 3도 제거되는가?
 - 해설: MAC 삭제 시 Type 2가 withdraw될 수 있다. VNI가 활성 상태라면 Type 3는 유지 가능. MAC aging과 이벤트 전파 시점도 관찰한다.
-- 복구: `ip link set dev eth1 master br0`; `ip link set dev eth1 up`; 원래 속성 복원 후 Host 2 트래픽 발생.
+- 복구: `ip link set dev eth0 master br0`; `ip link set dev eth0 up`; 원래 속성 복원 후 Host 2 트래픽 발생.
 
 ### P3-08 — Type 3 Route Withdrawal
 - [ ] 실습 완료
@@ -314,15 +339,15 @@ Data Plane: Host → local bridge/FDB → VXLAN encapsulation → underlay → r
   configure terminal
   router bgp <LOCAL_AS>
    address-family l2vpn evpn
-    no neighbor <LEAF1_IP> route-reflector-client
-    no neighbor <LEAF2_IP> route-reflector-client
+    no neighbor LEAVES route-reflector-client
    exit-address-family
   end
   ```
 - 확인: Spine/Leaf의 `show bgp l2vpn evpn summary`, `show bgp l2vpn evpn route`; 광고/수신 경로 및 정책 비교.
 - 질문: 모든 세션이 Established인데 Leaf 간 경로 교환이 실패하는 이유는?
 - 해설: 일반적인 iBGP split-horizon 규칙 때문에 RR 없는 구조에서는 iBGP에서 배운 경로가 다른 iBGP peer로 재광고되지 않을 수 있다.
-- 복구: 기존 RR client 설정 복원.
+- 이 Spine은 `bgp listen range`와 peer-group `LEAVES`를 쓴다. Leaf IP를 개별 지정하면 FRR이 명령을 거부하므로 peer-group에 적용한다.
+- 복구: 해당 AF에서 `neighbor LEAVES route-reflector-client`.
 - eBGP라면 RR 장애 대신 EVPN outbound policy 또는 AS_PATH 거부를 실험한다. 실제 구성에 없는 RR을 억지로 도입하지 않는다.
 
 ### P3-11 — Kernel FDB 불일치
@@ -335,7 +360,7 @@ Data Plane: Host → local bridge/FDB → VXLAN encapsulation → underlay → r
 
 ### P3-12 — Control Plane 정상 / Data Plane 장애
 - [ ] 실습 완료
-- 주입 (격리된 Leaf 2): `iptables -I INPUT 1 -p udp --dport 4789 -j DROP` (설치/권한 및 실제 UDP 포트 확인).
+- 주입 (격리된 Leaf 2): `iptables -I INPUT 1 -p udp --dport 4789 -j DROP` (FRR 이미지에는 `iptables`가 없으므로 먼저 설치. 2장의 노드별 도구 제한 참고).
 - 확인: `show bgp l2vpn evpn summary`, `show bgp l2vpn evpn route`, `show evpn mac vni 10`, `bridge fdb show`, `iptables -L INPUT -n -v`, underlay/VXLAN interface 캡처.
 - 질문: BGP, EVPN RIB, FDB, VTEP ping 모두 정상인데 VXLAN만 실패할 수 있는가?
 - 해설: BGP TCP 179와 VXLAN UDP는 별개. outer UDP는 캡처되지만 INPUT에서 drop되면 역캡슐화에 이르지 못한다. Firewall counter와 캡처를 함께 비교한다.
@@ -382,7 +407,7 @@ flowchart TD
 1. VTEP ping 성공, BGP 정상. Leaf 2 underlay에 VXLAN이 보이나 VXLAN interface에서 내부 frame이 보이지 않는다.
    - 해설: VNI/UDP port mismatch, VXLAN down, firewall 등의 가설. 구성/카운터 확인 필요.
 2. Leaf 2 VXLAN interface에 ARP Request가 보이나 Host 2 access에는 없다.
-   - 해설: bridge membership, eth1 link state, VLAN filtering, bridge forwarding 확인.
+   - 해설: bridge membership, access 포트 link state(P2 `eth1`, P3 `eth0`), VLAN filtering, bridge forwarding 확인.
 3. BGP Established. Spine에는 Type 2 route가 있지만 Leaf 1 Global RIB에는 없다.
    - 해설: advertisement, RR, outbound/inbound policy, eBGP AS_PATH 등 확인.
 4. Global EVPN RIB에 Host 2 MAC route가 있지만 per-VNI RIB에 없다.
@@ -417,4 +442,4 @@ flowchart TD
 - [RFC 7432 — BGP EVPN](https://datatracker.ietf.org/doc/html/rfc7432)
 - [RFC 8365 — EVPN Network Virtualization Overlay](https://datatracker.ietf.org/doc/html/rfc8365)
 
-이 문서는 앞서 제공한 가이드를 기반으로 재구성했으며 실제 BADASS 환경에서 명령어를 실행 검증하지 않았다. 에이전트는 실제 프로젝트 설정과 설치된 버전의 공식 문서를 우선한다.
+이 문서는 앞서 제공한 가이드를 기반으로 재구성했고 이 저장소의 P2/P3 설정에 맞춰 수정했다. P2-07과 P2-10은 네트워크 네임스페이스로 재현했고, P2-12, P3-10의 명령어는 컨테이너에서 실행했다. 전체 시나리오를 GNS3에서 실행 검증하지는 않았다. 에이전트는 실제 프로젝트 설정과 설치된 버전의 공식 문서를 우선한다.
