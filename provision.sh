@@ -91,17 +91,45 @@ systemctl set-default graphical.target
 systemctl enable lightdm
 
 echo "==> 4. GNS3 and wireshark"
+# GNS3 is pinned to 2.2.55, the version the projects are saved with. The GNS3
+# PPA now has only 2.2.63, whose gns3-gui needs PyQt6 - not packaged for
+# Ubuntu 22.04 - and the 2.2.55 .debs are gone from it. So GNS3 itself comes
+# from PyPI, into a venv at the path the old .deb used, with Qt (PyQt5) from
+# Ubuntu; ubridge and dynamips still come from the PPA.
+GNS3_VERSION=2.2.55
+GNS3_VENV=/usr/share/gns3/gns3-gui
+GNS3_PKGS="ubridge dynamips wireshark python3-venv python3-pyqt5 python3-pyqt5.qtsvg python3-pyqt5.qtwebsockets"
+gns3_ready() {
+    [ "$("$GNS3_VENV/bin/python" -c 'import gns3server.version as v; print(v.__version__)' 2>/dev/null)" = "$GNS3_VERSION" ] \
+        && [ "$("$GNS3_VENV/bin/python" -c 'import gns3.version as v; print(v.__version__)' 2>/dev/null)" = "$GNS3_VERSION" ]
+}
 # checked per package: a run that stopped after GNS3 but before wireshark
 # must still install wireshark the next time
-if ! installed gns3-server gns3-gui ubridge wireshark; then
+if ! installed $GNS3_PKGS; then
     add-apt-repository -y --no-update ppa:gns3/ppa
     apt_update; APT_FRESH=1
     # let a normal user run ubridge (GNS3's link plumbing) and capture packets
     echo "ubridge ubridge/install-setuid boolean true" | debconf-set-selections
     echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
-    $APT install gns3-server gns3-gui ubridge
+    $APT install ubridge dynamips python3-venv python3-pyqt5 python3-pyqt5.qtsvg python3-pyqt5.qtwebsockets
     $APT install --no-install-recommends wireshark
 fi
+if ! gns3_ready; then
+    rm -rf "$GNS3_VENV"
+    # --system-site-packages: the venv sees Ubuntu's PyQt5
+    python3 -m venv --system-site-packages "$GNS3_VENV"
+    "$GNS3_VENV/bin/pip" install -q --retries 10 "gns3-server==$GNS3_VERSION" "gns3-gui==$GNS3_VERSION"
+    gns3_ready || { echo "GNS3 $GNS3_VERSION did not install in $GNS3_VENV" >&2; exit 1; }
+fi
+# same commands as the .deb gave: the venv's launchers, copied with the
+# interpreter line the .deb had (bin/python, not the venv's bin/python3), so
+# the process reads "$GNS3_VENV/bin/python /usr/bin/gns3" - what
+# gns3-open.sh looks for to tell whether GNS3 is running.
+for cmd in gns3 gns3server; do
+    rm -f "/usr/bin/$cmd"           # an older run made it a link into the venv
+    sed "1s|.*|#!$GNS3_VENV/bin/python|" "$GNS3_VENV/bin/$cmd" > "/usr/bin/$cmd"
+    chmod 755 "/usr/bin/$cmd"
+done
 usermod -aG ubridge,wireshark,kvm vagrant
 
 echo "==> 5. the two docker images (P1)"
