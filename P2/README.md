@@ -58,10 +58,24 @@ them drawn already.
 ## Configure
 
 **Static:** paste each file into its node's console — for the routers, the
-`_s` files.
+`_s` files. Type `sh` and Enter before each paste (why: the main
+`README.md`).
 
-**Multicast:** ■ stop and ▶ start all nodes (that wipes their network), then
-paste the `_g` files instead.
+**Multicast:** in a project built by hand, ■ stop and ▶ start all nodes
+(that wipes their network), then paste the `_g` files instead.
+
+Do **not** do that in the made `P2` project: there a restart runs the `_s`
+files again by itself, so pasting `_g` on top fails on the first line
+(`ip addr add`: *File exists*). There, open the made `P2-multicast` project
+instead. Or, to switch live, first undo the static setup on each router,
+then paste its `_g` file:
+
+```
+ip link del vxlan10; ip link del br0; ip addr flush dev eth0
+```
+
+`P2/P2.gns3project` holds the static mode only. `P2-multicast` exists in
+the VM (made by `make up` / `make rebuild`), not as an exported file.
 
 ## What to show
 
@@ -79,6 +93,23 @@ routeur_pzinurov-1 / # ip maddr show dev eth0   multicast: 239.1.1.1 joined
 *Start capture*, then ping. Every ICMP packet travels inside a VXLAN header
 (VNI 10, UDP 4789) between 10.1.1.1 and 10.1.1.2. In multicast mode the
 broadcasts, such as the first ARP, go to 239.1.1.1.
+
+The made projects have already pinged by the time you capture, so the hosts
+know each other's MAC and no ARP is sent. To catch the first ARP going to
+239.1.1.1, run `ip neigh flush all` on both hosts, start the capture, then
+ping. A ping that works proves nothing about multicast: the ARP to
+239.1.1.1 does.
+
+GNS3's Ethernet switch has no IGMP snooping: it floods multicast to every
+port, which is why the group works here with no querier. In a real network
+the underlay must carry multicast (IGMP snooping, PIM) — that burden is one
+reason P3 drops multicast for BGP EVPN.
+
+**MTU.** VXLAN adds 50 bytes (inner Ethernet 14 + VXLAN 8 + UDP 8 + outer
+IP 20). `vxlan10` is tied to `eth0` (MTU 1500), so it gets MTU 1450 while
+the hosts stay at 1500: a plain ping works, but `ping -s 1472` gets no
+reply — the frame is too big for the tunnel and is dropped. The real fix:
+raise the underlay MTU to at least 1550, or set the hosts to 1450.
 
 Static or multicast, the routers still learn MACs by watching traffic cross
 the tunnel ("flood and learn"). P3 replaces that with BGP.

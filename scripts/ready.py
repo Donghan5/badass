@@ -11,6 +11,11 @@ a node that has a file in P2/ or P3/ gets a copy of it in its project, under
 nodes (the projects are set to start them automatically) and each one
 configures itself from the very same file you would paste into its console.
 
+P3 is the exception, built for the evaluation's step-by-step sequence:
+nothing starts on opening (auto_start=False), and its hosts get their file
+in /config but no start command (configure_hosts=False) - a host starts with
+no IP, and gets one only when you run "sh /config/host_pzinurov-N".
+
 Run bare, it rebuilds these four projects and touches nothing else ("make
 rebuild"). With --if-missing it builds only the ones that are missing and
 leaves the others as they are - what "make up" and the VM's provisioning
@@ -84,7 +89,9 @@ TOPOLOGIES = {
                nodes={"host_pzinurov-1": (HOST_TEMPLATE, -150, 0), "routeur_pzinurov": (ROUTER_TEMPLATE, 100, -30)}),
     "P2": dict(files="P2", suffix="_s", zoom=90, nodes=P2_NODES, links=P2_LINKS, drawings=P2_DRAWINGS),
     "P2-multicast": dict(files="P2", suffix="_g", zoom=90, nodes=P2_NODES, links=P2_LINKS, drawings=P2_DRAWINGS),
-    "P3": dict(files="P3", zoom=90,
+    # P3 follows the evaluation: start the routers yourself (only type 3
+    # routes), then one host with no IP (a type 2 appears), then the rest
+    "P3": dict(files="P3", zoom=90, auto_start=False, configure_hosts=False,
                nodes={"routeur_pzinurov-1": (ROUTER_TEMPLATE, 0, -150),
                       "routeur_pzinurov-2": (ROUTER_TEMPLATE, -220, -30),
                       "routeur_pzinurov-3": (ROUTER_TEMPLATE, 0, -30),
@@ -151,13 +158,13 @@ def stop(server: subprocess.Popen[bytes]) -> None:
         _ = server.wait()
 
 
-def build(name, files, nodes, links, drawings, zoom, suffix=""):
+def build(name, files, nodes, links, drawings, zoom, suffix="", auto_start=True, configure_hosts=True):
     path = os.path.join(PROJECTS, name)
     pid = api("POST", "/projects", {"name": name, "path": path})["project_id"]
-    api("PUT", "/projects/" + pid, {"auto_start": True, "show_interface_labels": True, "zoom": zoom})
+    api("PUT", "/projects/" + pid, {"auto_start": auto_start, "show_interface_labels": True, "zoom": zoom})
     switch = [t["template_id"] for t in api("GET", "/templates") if t["name"] == SWITCH][0]
 
-    ids, configs = {}, {}
+    ids, configs, self_configuring = {}, {}, 0
     for node, (tpl, cx, cy) in nodes.items():
         w, h = ICON_SIZE[tpl]
         n = api("POST", "/projects/%s/templates/%s" % (pid, switch if tpl == SWITCH else tpl),
@@ -165,8 +172,13 @@ def build(name, files, nodes, links, drawings, zoom, suffix=""):
         props = {"name": node}
         f = node + suffix if os.path.isfile("/badass/%s/%s%s" % (files, node, suffix)) else node
         if tpl != SWITCH and os.path.isfile("/badass/%s/%s" % (files, f)):
-            configs[n["node_id"]] = f
-            props["properties"] = {"start_command": START[tpl].format(f=f), "extra_volumes": ["/config"]}
+            configs[n["node_id"]] = f          # the file always goes in /config
+            props["properties"] = {"extra_volumes": ["/config"]}
+            # a host left unconfigured keeps the template's empty start
+            # command: the image's own /bin/sh, no address
+            if tpl != HOST_TEMPLATE or configure_hosts:
+                props["properties"]["start_command"] = START[tpl].format(f=f)
+                self_configuring += 1
         api("PUT", "/projects/%s/nodes/%s" % (pid, n["node_id"]), props)
         ids[node] = (n["node_id"], tpl)
 
@@ -192,7 +204,7 @@ def build(name, files, nodes, links, drawings, zoom, suffix=""):
         dst = os.path.join(path, "project-files", "docker", node_id, "config")
         os.makedirs(dst, exist_ok=True)
         shutil.copy("/badass/%s/%s" % (files, f), dst)
-    print("  %-13s %d nodes, %d links, %d self-configuring" % (name, len(nodes), len(links), len(configs)))
+    print("  %-13s %d nodes, %d links, %d self-configuring" % (name, len(nodes), len(links), self_configuring))
 
 
 def remove(path):

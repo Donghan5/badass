@@ -2,7 +2,8 @@
 # Open GNS3 in the VM's window - what "make up" runs.
 #
 # GNS3 opens straight on P3, the finished lab (no project dialog). Open a
-# project and its nodes start and configure themselves. Other parts:
+# project and its nodes start and configure themselves - except P3, which
+# opens stopped for the evaluation's step-by-step order. Other parts:
 # File > Open project.
 #
 #   gns3-open.sh            open the existing projects; of P1, P2,
@@ -84,5 +85,5 @@ if [ "$rc" != "$STARTED" ]; then
     exit 1
 fi
 
-echo "GNS3 is open in the VM's window, on P3 (give OSPF and BGP a few seconds)."
+echo "GNS3 is open in the VM's window, on P3 - stopped: start the routers, then the hosts (P3/README.md)."
 echo "Other parts: File > Open project > P1, P2 or P2-multicast."

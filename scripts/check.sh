@@ -3,7 +3,9 @@
 #
 #   /badass/scripts/check.sh [p1|p2|p3]     no argument: guessed from the nodes
 #
-# Open the project in GNS3 first: its nodes start and configure themselves.
+# Open the project in GNS3 first: its nodes start and configure themselves -
+# except P3, which opens stopped: start its routers, then its hosts step by
+# step (P3/README.md). Run this at each step: it checks what that step must show.
 # This script only LOOKS. It runs commands in the nodes' containers and compares
 # the answers with what the part must show; it never configures anything, so
 # what passes here is exactly what the evaluator will see.
@@ -56,6 +58,34 @@ no_ipv4() {
 mac_of() {
     [ $# -eq 2 ] || die "usage: mac_of NODE PREFIX"
     on "$1" "cat /sys/class/net/\$(ip -4 addr | awk '/inet $2/ { print \$NF }')/address"
+}
+
+# P3: host N is plugged into routeur_pzinurov-(N+1), host 1 on eth1, the others on eth0
+port_of() {
+    [ $# -eq 1 ] || die "usage: port_of HOST_NUMBER"
+    if [ "$1" = 1 ]; then echo eth1; else echo eth0; fi
+}
+
+mac_on() {
+    [ $# -eq 2 ] || die "usage: mac_on NODE IFACE"
+    on "$1" "cat /sys/class/net/$2/address"
+}
+
+has_ipv4() {
+    [ $# -eq 1 ] || die "usage: has_ipv4 NODE"
+    has "$1" 'ip -4 addr' 'inet 20.1.1.'
+}
+
+advertises() {
+    [ $# -eq 2 ] || die "usage: advertises ROUTER MAC"
+    [ -n "$2" ] && has "$1" "vtysh -c 'show bgp l2vpn evpn route type macip'" "$2"
+}
+
+no_type2() {
+    [ $# -eq 1 ] || die "usage: no_type2 ROUTER"
+    # a router that does not answer must fail, not pass as "no route"
+    routes=$(on "$1" "vtysh -c 'show bgp l2vpn evpn route type macip'") || return 1
+    ! echo "$routes" | grep -q '\[2\]:\['
 }
 
 learned() {
@@ -130,15 +160,47 @@ p3() {
             at_least 3 routeur_pzinurov-$n "vtysh -c 'show bgp l2vpn evpn route type multicast'" \
                 '\[32\]:\[1\.1\.1\.[234]\]'
     done
+    # The hosts: the evaluation's three steps, told apart by what is running.
+    #   step 1  no host running            no type 2 route anywhere
+    #   step 2  a host running, no IPv4    its MAC still in a type 2 route
+    #   step 3  hosts with addresses       type 2 routes, and they ping
+    up= addressed=
+    for h in 1 2 3; do
+        [ -n "$(cid host_pzinurov-$h)" ] || continue
+        up="$up $h"
+        has_ipv4 host_pzinurov-$h && addressed="$addressed $h"
+    done
+    if [ -z "$up" ]; then
+        echo "  (step 1: no host running)"
+        before=$fail
+        for n in 1 2 3 4; do
+            await 30 "routeur_pzinurov-$n: no type 2 route" no_type2 routeur_pzinurov-$n
+        done
+        [ $fail = $before ] || echo "  hosts just stopped? A leaf keeps their MACs 300 s: bounce its host port (P3/README.md)"
+        return
+    fi
+    [ "$up" != "$addressed" ] && echo "  (step 2: a host is running with no IPv4)"
+    for h in $up; do
+        case " $addressed " in
+            *" $h "*) ;;
+            *) check "host_pzinurov-$h is up with no IPv4" true ;;
+        esac
+        # its MAC, read from its port - not through an IPv4 it may not have
+        m=$(mac_on host_pzinurov-$h "$(port_of $h)")
+        for n in 1 2 3 4; do    # the RR and every leaf, its own and the remote ones
+            await 30 "routeur_pzinurov-$n: type 2 route for host_pzinurov-$h's MAC" \
+                advertises routeur_pzinurov-$n "$m"
+        done
+    done
     # each host starts on its own: wait for each one, not only the first
-    for a in 1 2 3; do for b in 1 2 3; do
+    for a in $addressed; do for b in $addressed; do
         [ $a = $b ] && continue
         await 30 "host_pzinurov-$a -> 20.1.1.$b" ping_ok host_pzinurov-$a 20.1.1.$b
     done; done
-    for h in 1 2 3; do      # type 2: the RR reflects every host's MAC
-        await 30 "$RR: type 2 route for host_pzinurov-$h's MAC" \
-            learned $RR "vtysh -c 'show bgp l2vpn evpn route type macip'" host_pzinurov-$h 20.1.1.
-    done
+    case "$up" in
+        " 1 2 3") [ "$addressed" = "$up" ] && echo "  (step 3: all hosts up, with addresses)" ;;
+        *)        echo "  not every host is up and addressed: step 3 (ping between all three) not checked" ;;
+    esac
 }
 
 part=$1
@@ -146,7 +208,7 @@ if [ -z "$part" ]; then
     if   [ -n "$(cid routeur_pzinurov-4)" ]; then part=p3
     elif [ -n "$(cid routeur_pzinurov)"   ]; then part=p1
     elif [ -n "$(cid routeur_pzinurov-1)" ]; then part=p2
-    else echo "No BADASS node is running: open P1, P2, P2-multicast or P3 in GNS3."; exit 2
+    else echo "No BADASS node is running: open P1, P2, P2-multicast or P3 in GNS3 (P3 opens stopped: start its routers)."; exit 2
     fi
 fi
 case $part in

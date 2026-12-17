@@ -9,7 +9,7 @@ Run these in this folder, on your machine:
 
 | | |
 |---|---|
-| `make up` | starts the VM and opens GNS3 on P3, already made: its nodes start and configure themselves |
+| `make up` | starts the VM and opens GNS3 on P3, already made and stopped, ready for the evaluation's step-by-step order (`P3/README.md`) |
 | `make rebuild` | rebuilds P1, P2, P2-multicast and P3 from the node files, then opens GNS3 — after you edit a node file |
 | `make destroy` | shuts the VM down cleanly, then deletes it |
 | `make test` | checks the part open in GNS3 — see *Checking a part* |
@@ -23,7 +23,10 @@ the VM's window; it shuts down cleanly. After `make destroy`, the next
 `share/`; what was only inside the VM is gone.
 
 Each node carries a copy of its own file from `P1/`, `P2/` or `P3/` and runs it when
-it starts — the very file you would paste by hand. The projects are built
+it starts — the very file you would paste by hand. P3 is the exception:
+it opens with every node stopped, and its hosts keep their file in
+`/config` without running it, so a host can be started with no address, as
+the evaluation asks (`P3/README.md`). The projects are built
 from those files once, when the VM is made; after that `make up` opens them
 as they are: it builds only a project that is missing, and leaves the
 others untouched. After you edit a node
@@ -62,13 +65,25 @@ P3  the same VXLAN, driven by BGP EVPN   ◄┘   same VNI 10, vxlan10, br0
 3. **Start it**: ▶ *Start/Resume all nodes*.
 4. **Configure the nodes**: every node has a file named after it in `P2/` or
    `P3/` with the exact commands for that node. Double-click the node for its
-   console and paste its file.
+   console, **type `sh` and Enter first**, then paste its file (see below).
 5. **Check**: the commands under *What to show* in the part's README.
 6. **Save**: ■ *Stop all nodes*, then *File → Export portable project* into
    `/badass/P2/P2.gns3project` (and so on) — that is the subject's deliverable.
 
 A node's file is meant for a freshly started node: to start over, stop and
-start the nodes — that wipes their network setup.
+start the nodes — that wipes their network setup. In a *made* project
+(`P1`, `P2`, `P2-multicast`, and P3's routers) a restart also runs the
+node's file again by itself, so the node comes back configured, not blank.
+P3's hosts come back blank.
+
+**Why `sh` first.** Every node file begins with `set -e`: stop at the first
+command that fails. The console you paste into is the container's main
+shell, so if any line fails — a typo, or a second paste that hits
+`RTNETLINK answers: File exists` — that shell exits, the container stops and
+the node turns red. Typing `sh` first opens a child shell: a failing line
+then only closes the child, and you are back at the prompt. In a made
+project the file is also inside the node, so `sh /config/<node-name>` runs it
+the same safe way.
 
 ## Checking a part
 
@@ -85,8 +100,14 @@ group, ping both ways and remote MACs learned (P2, static or multicast); OSPF
 and BGP up, type 3 and type 2 routes, ping between every two hosts, both ways
 (P3). It only looks — it never configures anything — so what passes is what
 the evaluator sees. It waits up to a minute for OSPF and BGP; it exits
-non-zero on any failure. Packet captures and the step-by-step EVPN demo stay
-manual.
+non-zero on any failure. Packet captures stay manual.
+
+For P3 the check follows the evaluation's steps, from which hosts are
+running. With no host running, it checks that no router has a type 2 route.
+With a host running but no IPv4 on it, it checks that the host's MAC is in a
+type 2 route on the RR and on every leaf. With hosts addressed, it checks
+those routes and the pings. Run it after each step of `P3/README.md`. The
+captures stay manual.
 
 ## What's where
 

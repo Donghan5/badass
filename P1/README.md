@@ -39,6 +39,12 @@ start command empty → console type `telnet` → *Finish*.
 4. P1 has no links.
 5. ▶ *Start/Resume all nodes*. Both turn green.
 6. Double-click a node (or right-click → *Console*) for its shell.
+7. Configure the routing engines: in `routeur_pzinurov`'s console type `sh`,
+   Enter, then paste `P1/routeur_pzinurov` (why `sh` first: the main
+   `README.md`). Without this step the daemons run but
+   `show running-config` has no `router bgp` / `ospf` / `isis` — a node
+   built by hand has an empty start command, so it never runs the file on
+   its own. The made `P1` project does it by itself.
 
 ## What to show
 
@@ -51,6 +57,10 @@ routeur_pzinurov / # ip addr    no IPv4 address but 127.0.0.1
 routeur_pzinurov / # vtysh -c "show daemons"
 routeur_pzinurov / # vtysh -c "show running-config"   router bgp 65001, ospf, isis
 ```
+
+The router-ids (`1.1.1.254`, the IS-IS NET) are not addresses: they only
+name the router inside each protocol, so `ip addr` still shows no IPv4 —
+*"No IP address should be configured by default"* holds.
 
 To see it done: *File → Open project* → `P1`.
 
