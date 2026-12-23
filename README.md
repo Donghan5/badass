@@ -3,6 +3,25 @@
 *BGP At Doors of Autonomous Systems is Simple* — three network labs in GNS3,
 all built from the same two Docker images, inside a VM that builds itself.
 
+## Overview
+
+| Part | Content | Protocols and tools |
+|---|---|---|
+| P1 | Base host and router Docker images | Alpine, FRRouting (bgpd, ospfd, isisd) |
+| P2 | VXLAN between two routers, static then multicast | VXLAN VNI 10, Linux bridge |
+| P3 | Spine and three leaves with a route reflector | OSPF underlay, BGP EVPN overlay (type 2 and type 3 routes) |
+
+```mermaid
+flowchart TD
+    RR["Spine: route reflector (lo 1.1.1.1)"]
+    RR ---|"OSPF + iBGP EVPN"| L1["Leaf 1.1.1.2 (VTEP)"]
+    RR --- L2["Leaf 1.1.1.3 (VTEP)"]
+    RR --- L3["Leaf 1.1.1.4 (VTEP)"]
+    L1 --- H1["Host 20.1.1.1"]
+    L2 --- H2["Host 20.1.1.2"]
+    L3 --- H3["Host 20.1.1.3"]
+```
+
 ## Start here
 
 Run these in this folder, on your machine:
